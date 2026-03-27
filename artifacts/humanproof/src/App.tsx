@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import './index.css';
 import HomePage from './pages/HomePage';
-import CalculatorPage from './pages/CalculatorPage';
+import ToolsPage from './pages/ToolsPage';
 import ProductsPage from './pages/ProductsPage';
 import PricingPage from './pages/PricingPage';
+import { HumanProofProvider } from './context/HumanProofContext';
 
 type Page = 'home' | 'calculator' | 'products' | 'pricing';
 
@@ -379,7 +380,7 @@ export default function App() {
   ];
 
   return (
-    <>
+    <HumanProofProvider>
       <canvas id="bg-canvas" />
       <canvas id="trail-canvas" />
       <div id="page-wipe" ref={wipeRef} />
@@ -413,7 +414,7 @@ export default function App() {
           <HomePage onNavigate={navigate} />
         </div>
         <div className={`page${currentPage === 'calculator' ? ' active' : ''}`}>
-          <CalculatorPage />
+          <ToolsPage />
         </div>
         <div className={`page${currentPage === 'products' ? ' active' : ''}`}>
           <ProductsPage onNavigate={navigate} />
@@ -475,6 +476,6 @@ export default function App() {
           <p>Built on data from McKinsey · Goldman Sachs · WEF · OECD · Stanford HAI · MIT · BCG · Anthropic</p>
         </div>
       </footer>
-    </>
+    </HumanProofProvider>
   );
 }
