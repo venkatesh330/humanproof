@@ -1,22 +1,49 @@
 export interface ScoreEntry {
   score: number;
+  plotScore: number;
   source: 'job' | 'skill' | 'human-index';
-  timestamp: string;
+  timestamp: number;
+}
+
+function getPlotScore(rawScore: number, source: 'job' | 'skill' | 'human-index'): number {
+  return source === 'human-index' ? rawScore : 100 - rawScore;
+}
+
+function shouldSaveScore(
+  newScore: number,
+  source: 'job' | 'skill' | 'human-index',
+  history: ScoreEntry[],
+): boolean {
+  const lastEntry = history
+    .filter(e => e.source === source)
+    .sort((a, b) => b.timestamp - a.timestamp)[0];
+  if (!lastEntry) return true;
+  const hoursAgo = (Date.now() - lastEntry.timestamp) / 3600000;
+  const scoreDelta = Math.abs(newScore - lastEntry.score);
+  return hoursAgo > 24 || scoreDelta > 5;
 }
 
 export const saveScore = (score: number, source: 'job' | 'skill' | 'human-index') => {
+  const history = JSON.parse(localStorage.getItem('hp_score_history') || '[]') as ScoreEntry[];
+  if (!shouldSaveScore(score, source, history)) return;
   const entry: ScoreEntry = {
     score,
+    plotScore: getPlotScore(score, source),
     source,
-    timestamp: new Date().toISOString(),
+    timestamp: Date.now(),
   };
-  const history = JSON.parse(localStorage.getItem('hp_score_history') || '[]') as ScoreEntry[];
   history.push(entry);
   localStorage.setItem('hp_score_history', JSON.stringify(history));
 };
 
 export const getScoreHistory = (): ScoreEntry[] => {
-  return JSON.parse(localStorage.getItem('hp_score_history') || '[]') as ScoreEntry[];
+  const raw = JSON.parse(localStorage.getItem('hp_score_history') || '[]') as any[];
+  return raw.map(e => ({
+    score: e.score ?? 0,
+    plotScore: e.plotScore ?? (e.source === 'human-index' ? e.score : 100 - (e.score ?? 0)),
+    source: e.source,
+    timestamp: typeof e.timestamp === 'number' ? e.timestamp : new Date(e.timestamp).getTime(),
+  }));
 };
 
 export const getScoreDrift = () => {

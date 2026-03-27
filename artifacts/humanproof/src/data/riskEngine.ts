@@ -165,7 +165,7 @@ export const EXP_SENSITIVITY: Record<string, number> = {
   default:0.42
 };
 
-const EXP_RISK_BASE: Record<string, number> = {'0-2':82,'2-5':68,'5-10':54,'10-20':38,'20+':22};
+const EXP_RISK_BASE: Record<string, number> = {'0-2':82,'2-5':70,'5-10':50,'10-20':32,'20+':18};
 const EXP_INDEX: Record<string, number> = {'0-2':0,'2-5':1,'5-10':2,'10-20':3,'20+':4};
 
 export function getExpRisk(wt: string, exp: string): number {
@@ -231,7 +231,7 @@ export function calculateScore(industryKey: string, workType: string, exp: strin
   const d4 = getExpRisk(workType, exp);
   const d5 = getCountryRisk(countryKey);
 
-  const rawScore = d1 * 0.30 + d2 * 0.20 + d3 * 0.22 + d4 * 0.18 + d5 * 0.10;
+  const rawScore = d1 * 0.28 + d2 * 0.18 + d3 * 0.24 + d4 * 0.20 + d5 * 0.10;
   const compoundBoost = (d1 > 75 && augVal < 25) ? 1.08 : 1.0;
   const score = Math.min(97, Math.max(8, Math.round(rawScore * compoundBoost)));
 
