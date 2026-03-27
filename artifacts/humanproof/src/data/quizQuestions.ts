@@ -145,6 +145,17 @@ export const quizQuestions: QuizQuestion[] = [
       { text: 'Essential — my physicality is a key part of how I lead', score: 5 },
     ],
   },
+  {
+    id: 16,
+    dimension: 'physical',
+    question: 'When a situation becomes uncertain or ambiguous in a group setting, how often do colleagues instinctively look to you for direction?',
+    options: [
+      { text: 'Rarely — people handle it themselves or go to someone more senior', score: 1 },
+      { text: 'Occasionally — usually when I happen to be the most senior present', score: 2 },
+      { text: 'Frequently — people naturally defer to me in tense in-person moments', score: 4 },
+      { text: 'Almost always — my physical presence itself creates calm and direction', score: 5 },
+    ],
+  },
   // SOCIAL INFLUENCE (3 questions)
   {
     id: 11,
