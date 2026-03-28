@@ -9,6 +9,7 @@ interface SkillEntry {
   trend: string;
 }
 
+// 9A: Added roadmapStarted, skillIntents, quizAnswers fields
 interface HumanProofState {
   jobRiskScore: number | null;
   jobTitle: string | null;
@@ -25,6 +26,9 @@ interface HumanProofState {
   jobSpecificInsights: any[] | null;
   roadmapStartDate: string | null;
   assessmentTimestamp: number | null;
+  roadmapStarted: boolean;
+  skillIntents: Record<string, 'protect' | 'pivot'>;
+  quizAnswers: Record<number, number>;
 }
 
 type Action =
@@ -33,7 +37,10 @@ type Action =
   | { type: 'SET_HUMAN_SCORE'; score: number; dimensions: Record<string, number> }
   | { type: 'SET_USER_NAME'; name: string }
   | { type: 'SET_ACTIVE_TAB'; tab: string }
-  | { type: 'SET_JOB_ID'; payload: string };
+  | { type: 'SET_JOB_ID'; payload: string }
+  | { type: 'SET_ROADMAP_STARTED'; startDate: string }
+  | { type: 'SET_SKILL_INTENTS'; intents: Record<string, 'protect' | 'pivot'> }
+  | { type: 'SET_QUIZ_ANSWERS'; answers: Record<number, number> };
 
 const defaultState: HumanProofState = {
   jobRiskScore: null,
@@ -51,6 +58,9 @@ const defaultState: HumanProofState = {
   jobSpecificInsights: null,
   roadmapStartDate: null,
   assessmentTimestamp: null,
+  roadmapStarted: false,
+  skillIntents: {},
+  quizAnswers: {},
 };
 
 function reducer(state: HumanProofState, action: Action): HumanProofState {
@@ -90,9 +100,41 @@ function reducer(state: HumanProofState, action: Action): HumanProofState {
       return { ...state, activeToolTab: action.tab };
     case 'SET_JOB_ID':
       return { ...state, jobId: action.payload };
+    case 'SET_ROADMAP_STARTED':
+      return { ...state, roadmapStarted: true, roadmapStartDate: action.startDate };
+    case 'SET_SKILL_INTENTS':
+      return { ...state, skillIntents: action.intents };
+    case 'SET_QUIZ_ANSWERS':
+      return { ...state, quizAnswers: action.answers };
     default:
       return state;
   }
+}
+
+// 9C — cross-tab dependency warnings: returns missing upstream data for a given tab
+export function getMissingDependencies(state: HumanProofState, tab: string): string[] {
+  const missing: string[] = [];
+  if (tab === 'roadmap') {
+    if (state.skillRiskScore === null && state.jobRiskScore === null) {
+      missing.push('Complete the Skill Risk or Job Risk calculator for a personalised roadmap');
+    }
+  }
+  if (tab === 'forecast') {
+    if (state.jobRiskScore === null && state.skillRiskScore === null) {
+      missing.push('Complete a risk calculator to personalise your forecast');
+    }
+  }
+  if (tab === 'share') {
+    if (state.humanScore === null && state.jobRiskScore === null && state.skillRiskScore === null) {
+      missing.push('Complete at least one assessment to generate your score card');
+    }
+  }
+  if (tab === 'progress') {
+    if (state.jobRiskScore === null && state.skillRiskScore === null && state.humanScore === null) {
+      missing.push('Complete at least one assessment to start tracking your progress');
+    }
+  }
+  return missing;
 }
 
 interface HumanProofContextValue {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine,
+  Dot,
 } from 'recharts';
 import { getScoreHistory, getScoreDrift, ScoreEntry } from '../utils/scoreStorage';
 
@@ -8,9 +9,19 @@ function formatDate(ts: number) {
   return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
+// 7D — Adaptive drift banner thresholds per source
+const DRIFT_THRESHOLD: Record<'job' | 'skill' | 'human-index' | string, number> = {
+  'job': 4,
+  'skill': 6,
+  'human-index': 8,
+  'default': 5,
+};
+
 export function ScoreDriftBanner({ onDismiss }: { onDismiss: () => void }) {
   const drift = getScoreDrift();
-  if (!drift || Math.abs(drift.change) <= 5) return null;
+  const source = drift ? 'default' : 'default';
+  const threshold = DRIFT_THRESHOLD[source];
+  if (!drift || Math.abs(drift.change) <= threshold) return null;
 
   const increased = drift.direction === 'increased';
   return (
@@ -62,11 +73,24 @@ export default function ScoreDriftTracker() {
   const skillHistory = history.filter(h => h.source === 'skill');
   const humanHistory = history.filter(h => h.source === 'human-index');
 
+  // 7E — Roadmap start date from localStorage
+  const roadmapRaw = localStorage.getItem('hp_roadmap_start');
+  const roadmapStartTs = roadmapRaw ? (() => {
+    try {
+      const parsed = JSON.parse(roadmapRaw);
+      return parsed.startDate ? new Date(parsed.startDate).getTime() : null;
+    } catch { return null; }
+  })() : null;
+  const roadmapStartLabel = roadmapStartTs ? formatDate(roadmapStartTs) : null;
+
   const sourceCounts: Record<string, number> = {
     job: jobHistory.length,
     skill: skillHistory.length,
     'human-index': humanHistory.length,
   };
+
+  // 7C — Single point detection
+  const hasSinglePoint = history.length === 1;
 
   return (
     <div style={{ padding: '40px 0', maxWidth: 900, margin: '0 auto' }}>
@@ -83,7 +107,7 @@ export default function ScoreDriftTracker() {
       </div>
 
       {drift && (
-        <div style={{ background: Math.abs(drift.change) > 5 ? 'rgba(255,71,87,0.06)' : 'rgba(255,255,255,0.03)', border: `1px solid ${Math.abs(drift.change) > 5 ? 'rgba(255,71,87,0.3)' : 'var(--border)'}`, borderRadius: 12, padding: 20, marginBottom: 24 }}>
+        <div style={{ background: Math.abs(drift.change) > DRIFT_THRESHOLD.default ? 'rgba(255,71,87,0.06)' : 'rgba(255,255,255,0.03)', border: `1px solid ${Math.abs(drift.change) > DRIFT_THRESHOLD.default ? 'rgba(255,71,87,0.3)' : 'var(--border)'}`, borderRadius: 12, padding: 20, marginBottom: 24 }}>
           <div style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Latest Change</div>
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
             <div>
@@ -110,23 +134,75 @@ export default function ScoreDriftTracker() {
             <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Human-Proof Strength Over Time</div>
             <div style={{ fontSize: '0.7rem', color: 'var(--text2)' }}>Higher = safer from displacement</div>
           </div>
-          <ResponsiveContainer width="100%" height={240}>
+          {/* 7C: Single-point case is handled by the history.length >= 2 guard above */}
+          <ResponsiveContainer
+            width="100%"
+            height={240}
+            aria-label="Line chart showing your human-proof strength over time"
+          >
             <LineChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
               <XAxis dataKey="date" tick={{ fill: 'var(--text2)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} />
+              {/* 7A: Updated Y-axis label */}
               <YAxis
                 domain={[0, 100]}
                 tick={{ fill: 'var(--text2)', fontSize: 11 }}
                 axisLine={{ stroke: 'var(--border)' }}
-                label={{ value: 'Safety strength', angle: -90, position: 'insideLeft', style: { fill: 'var(--text2)', fontSize: 10 }, dx: 10 }}
+                label={{
+                  value: 'AI resilience strength (higher = safer)',
+                  angle: -90,
+                  position: 'insideLeft',
+                  style: { fill: 'var(--text2)', fontSize: 9 },
+                  dx: 16,
+                  dy: 80,
+                }}
               />
               <Tooltip
                 contentStyle={{ background: '#111128', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }}
-                formatter={(val: any, name: any) => [`${val} (strength)`, 'Human-proof strength']}
+                formatter={(val: any) => [`${val} (strength)`, 'Human-proof strength']}
               />
-              <Line type="monotone" dataKey="plotScore" name="Human-proof strength" stroke="var(--cyan)" strokeWidth={2} dot={{ fill: 'var(--cyan)', r: 4 }} />
+              {/* 7E: Roadmap start date reference line */}
+              {roadmapStartLabel && (
+                <ReferenceLine
+                  x={roadmapStartLabel}
+                  stroke="rgba(251,191,36,0.6)"
+                  strokeDasharray="4 4"
+                  label={{ value: '📅 Roadmap start', fill: 'rgba(251,191,36,0.7)', fontSize: 9, position: 'insideTopRight' }}
+                />
+              )}
+              <Line
+                type="monotone"
+                dataKey="plotScore"
+                name="Human-proof strength"
+                stroke="var(--cyan)"
+                strokeWidth={2}
+                dot={{ fill: 'var(--cyan)', r: 4 }}
+              />
             </LineChart>
           </ResponsiveContainer>
+        </div>
+      ) : hasSinglePoint ? (
+        // 7C: Single-point rendering — large dot + first entry info + guidance message
+        <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: 12, padding: 32, marginBottom: 24 }}>
+          <div style={{ textAlign: 'center', marginBottom: 20 }}>
+            <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 }}>First Score Recorded</div>
+            <div style={{
+              width: 72, height: 72, borderRadius: '50%',
+              background: 'rgba(0,245,255,0.1)', border: '3px solid var(--cyan)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              margin: '0 auto 16px',
+              fontFamily: 'var(--mono)', fontSize: '1.6rem', fontWeight: 700, color: 'var(--cyan)',
+            }}>
+              {history[0].plotScore}
+            </div>
+            <div style={{ color: 'var(--text)', fontWeight: 500, marginBottom: 6 }}>
+              Strength score · {formatDate(history[0].timestamp)}
+            </div>
+            <div style={{ color: 'var(--text2)', fontSize: '0.8rem', lineHeight: 1.6 }}>
+              Complete another assessment to unlock your trend chart.<br />
+              A second data point reveals whether your AI resilience is improving.
+            </div>
+          </div>
         </div>
       ) : (
         <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)', borderRadius: 12, padding: 40, textAlign: 'center', marginBottom: 24 }}>

@@ -82,9 +82,11 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
     (Object.keys(dimScores) as Dimension[]).forEach(dim => {
       const scores = dimScores[dim];
       const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
-      const raw = avg * 20;
+      // 3C: Fixed formula — (rawAnswer - 1) × 25 maps 1→0, 2→25, 3→50, 4→75, 5→100
+      // Prevents inflation: previously avg*20 gave score=20 even for all-lowest answers
+      const raw = (avg - 1) * 25;
       const weighted = raw * (weights[dim] || 1.0);
-      dimensions[dim] = Math.min(100, Math.round(weighted));
+      dimensions[dim] = Math.min(100, Math.max(0, Math.round(weighted)));
     });
 
     const humanScore = Math.round(Object.values(dimensions).reduce((a, b) => a + b, 0) / Object.values(dimensions).length);
@@ -225,18 +227,28 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
         <p style={{ color: 'var(--text)', fontSize: '1.05rem', lineHeight: 1.7, fontWeight: 500 }}>{question.question}</p>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+      <div
+        role="group"
+        aria-label={`Options for: ${question.question}`}
+        style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}
+      >
         {question.options.map((opt, i) => (
           <button
             key={i}
             onClick={() => handleSelect(opt.score)}
+            aria-pressed={selected === opt.score}
+            onKeyDown={e => {
+              if (e.key === String.fromCharCode(65 + i) || e.key === String.fromCharCode(97 + i)) {
+                handleSelect(opt.score);
+              }
+            }}
             style={{
               width: '100%',
               background: selected === opt.score ? 'rgba(0,255,159,0.1)' : 'rgba(255,255,255,0.03)',
               border: selected === opt.score ? '1px solid var(--emerald)' : '1px solid var(--border)',
               borderRadius: 10,
               padding: '14px 20px',
-              color: selected === opt.score ? 'var(--text)' : 'var(--text)',
+              color: 'var(--text)',
               fontFamily: 'var(--body)',
               fontSize: '0.9rem',
               textAlign: 'left',

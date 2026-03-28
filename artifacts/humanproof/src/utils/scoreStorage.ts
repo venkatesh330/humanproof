@@ -9,6 +9,14 @@ function getPlotScore(rawScore: number, source: 'job' | 'skill' | 'human-index')
   return source === 'human-index' ? rawScore : 100 - rawScore;
 }
 
+// 7B — Source-specific deduplication thresholds
+// human-index=8 (quiz-based, granular), job-risk=4 (coarse), skill-risk=6 (medium)
+const DEDUP_THRESHOLD: Record<'job' | 'skill' | 'human-index', number> = {
+  'human-index': 8,
+  'job': 4,
+  'skill': 6,
+};
+
 function shouldSaveScore(
   newScore: number,
   source: 'job' | 'skill' | 'human-index',
@@ -20,7 +28,8 @@ function shouldSaveScore(
   if (!lastEntry) return true;
   const hoursAgo = (Date.now() - lastEntry.timestamp) / 3600000;
   const scoreDelta = Math.abs(newScore - lastEntry.score);
-  return hoursAgo > 24 || scoreDelta > 5;
+  const threshold = DEDUP_THRESHOLD[source];
+  return hoursAgo > 24 || scoreDelta > threshold;
 }
 
 export const saveScore = (score: number, source: 'job' | 'skill' | 'human-index') => {
