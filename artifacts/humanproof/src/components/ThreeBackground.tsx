@@ -154,9 +154,13 @@ export default function ThreeBackground() {
     const H = window.innerHeight;
     const isMobile = W < 768;
     const isTablet = W < 1024;
-    const PARTICLE_COUNT = isMobile ? 500 : isTablet ? 1500 : 3000;
-    const N_CONNECT = Math.min(300, PARTICLE_COUNT);
-    const MAX_LINES = 4000;
+    // 5000 desktop / 1500 tablet / 500 mobile
+    const PARTICLE_COUNT = isMobile ? 500 : isTablet ? 1500 : 5000;
+    // N_CONNECT: stratified sample — covers the full field because particles are randomly
+    // distributed at init; 600 nodes yields ~179,700 candidate pairs per frame which is
+    // feasible at 60fps while giving a visually complete constellation on desktop.
+    const N_CONNECT = isMobile ? 100 : isTablet ? 300 : 600;
+    const MAX_LINES = isMobile ? 2000 : isTablet ? 4000 : 8000;
 
     let renderer!: THREE.WebGLRenderer;
     try {
@@ -196,7 +200,19 @@ export default function ThreeBackground() {
     ];
     const typeSpeeds = [0.006, 0.012, 0.018];
 
+    // Deterministic type assignment to ensure exact mesh capacity match
     const pType = new Uint8Array(PARTICLE_COUNT);
+    const cnt0 = Math.round(PARTICLE_COUNT * typeRatios[0]);
+    const cnt1 = Math.round(PARTICLE_COUNT * typeRatios[1]);
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      pType[i] = i < cnt0 ? 0 : i < cnt0 + cnt1 ? 1 : 2;
+    }
+    // Fisher-Yates shuffle so types are randomly distributed in space
+    for (let i = PARTICLE_COUNT - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pType[i]; pType[i] = pType[j]; pType[j] = tmp;
+    }
+
     const pX = new Float32Array(PARTICLE_COUNT);
     const pY = new Float32Array(PARTICLE_COUNT);
     const pZ = new Float32Array(PARTICLE_COUNT);
@@ -208,9 +224,7 @@ export default function ThreeBackground() {
     const SPACE_W = 500, SPACE_H = 380, SPACE_D = 400;
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const r = Math.random();
-      const t = r < typeRatios[0] ? 0 : r < typeRatios[0] + typeRatios[1] ? 1 : 2;
-      pType[i] = t;
+      const t = pType[i];
       pX[i] = (Math.random() - 0.5) * SPACE_W;
       pY[i] = (Math.random() - 0.5) * SPACE_H;
       pZ[i] = (Math.random() - 0.5) * SPACE_D;
@@ -222,8 +236,8 @@ export default function ThreeBackground() {
     }
 
     const icoGeo = new THREE.IcosahedronGeometry(0.8, 0);
-    const meshes = typeColors.map(color => {
-      const cnt = Math.round(PARTICLE_COUNT * typeRatios[typeColors.indexOf(color)]);
+    const meshes = [cnt0, cnt1, PARTICLE_COUNT - cnt0 - cnt1].map((cnt, ti) => {
+      const color = typeColors[ti];
       const mat = new THREE.MeshStandardMaterial({
         color,
         emissive: color,
@@ -237,12 +251,6 @@ export default function ThreeBackground() {
       return mesh;
     });
 
-    const typeCounts = [0, 0, 0];
-    const typeIndices = new Array(PARTICLE_COUNT).fill(0);
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      typeIndices[i] = typeCounts[pType[i]]++;
-    }
-
     const linePosArr = new Float32Array(MAX_LINES * 6);
     const lineColorArr = new Float32Array(MAX_LINES * 6);
     const lineGeo = new THREE.BufferGeometry();
@@ -253,7 +261,8 @@ export default function ThreeBackground() {
     const lines = new THREE.LineSegments(lineGeo, lineMat);
     scene.add(lines);
 
-    const gradGeo = new THREE.PlaneGeometry(600, 600, 80, 80);
+    // PlaneGeometry(200,200,80,80) as per spec
+    const gradGeo = new THREE.PlaneGeometry(200, 200, 80, 80);
     const gradMat = new THREE.ShaderMaterial({
       uniforms: { u_time: { value: 0 }, u_amplitude: { value: 8.0 } },
       vertexShader: GRADIENT_VERT,
@@ -296,12 +305,14 @@ export default function ThreeBackground() {
       auroraMeshes.push(auroraM);
     });
 
+    type HeroShape = { mesh: THREE.Mesh; rx: number; ry: number; rz: number; baseScale: number; currentScale: number };
     const heroGeoTypes = [
       () => new THREE.OctahedronGeometry(Math.random() * 0.9 + 0.3, 0),
       () => new THREE.TorusGeometry(Math.random() * 0.6 + 0.3, 0.08, 8, 16),
       () => new THREE.IcosahedronGeometry(Math.random() * 0.7 + 0.3, 0),
     ];
-    const heroShapes: { mesh: THREE.Mesh; rx: number; ry: number; rz: number; baseScale: number }[] = [];
+    const heroShapes: HeroShape[] = [];
+    const heroMeshes: THREE.Mesh[] = [];
     const HERO_COUNT = 13;
 
     for (let i = 0; i < HERO_COUNT; i++) {
@@ -327,28 +338,18 @@ export default function ThreeBackground() {
       );
       m.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
       scene.add(m);
-      heroShapes.push({
-        mesh: m,
-        rx: 0.003 + Math.random() * 0.005,
-        ry: 0.002 + Math.random() * 0.006,
-        rz: 0.001 + Math.random() * 0.003,
-        baseScale: scale,
-      });
+      heroShapes.push({ mesh: m, rx: 0.003 + Math.random() * 0.005, ry: 0.002 + Math.random() * 0.006, rz: 0.001 + Math.random() * 0.003, baseScale: scale, currentScale: scale });
+      heroMeshes.push(m);
     }
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
 
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(W, H),
-      0.4,
-      0.8,
-      0.55
-    );
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.4, 0.8, 0.55);
     composer.addPass(bloomPass);
 
     if (!isMobile) {
-      const filmPass = new FilmPass(0.03);
+      const filmPass = new FilmPass(0.025);
       composer.addPass(filmPass);
     }
 
@@ -358,9 +359,14 @@ export default function ThreeBackground() {
     const vignettePass = new ShaderPass(VignetteShaderDef);
     composer.addPass(vignettePass);
 
+    // Raycaster + NDC mouse for hero-shape hover and 3D particle influence
+    const raycaster = new THREE.Raycaster();
+    const mouse2D = new THREE.Vector2(0, 0);
+    const zInterceptPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    const mouse3D = new THREE.Vector3();
+
     let mouseX = 0, mouseY = 0;
     let camTargetX = 0, camTargetY = 0;
-    let camBaseZ = 120;
     let scrollY = 0;
     let lastScrollY = 0;
     let scrollVelocity = 0;
@@ -369,6 +375,7 @@ export default function ThreeBackground() {
     const onMouseMove = (e: MouseEvent) => {
       mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
       mouseY = -(e.clientY / window.innerHeight - 0.5) * 2;
+      mouse2D.set(mouseX, mouseY);
       camTargetX = mouseX * 8;
       camTargetY = mouseY * 8;
     };
@@ -391,6 +398,7 @@ export default function ThreeBackground() {
     window.addEventListener('resize', onResize);
 
     const _matrix = new THREE.Matrix4();
+    const _scale = new THREE.Matrix4();
     const _col = new THREE.Color();
     let animId: number;
 
@@ -404,13 +412,16 @@ export default function ThreeBackground() {
 
       camera.rotation.x += (camTargetY * (Math.PI / 180) - camera.rotation.x) * 0.04;
       camera.rotation.y += (camTargetX * (Math.PI / 180) - camera.rotation.y) * 0.04;
-      const targetZ = camBaseZ + scrollY * 0.15;
+      const targetZ = 120 + scrollY * 0.15;
       camera.position.z += (targetZ - camera.position.z) * 0.05;
 
-      const mxWorld = mouseX * SPACE_W * 0.5;
-      const myWorld = mouseY * SPACE_H * 0.5;
+      // 3D mouse position via raycaster — intersect the z=0 plane for accurate world coords
+      raycaster.setFromCamera(mouse2D, camera);
+      raycaster.ray.intersectPlane(zInterceptPlane, mouse3D);
 
-      const typeMeshIdx = [0, 0, 0];
+      const mxWorld = isFinite(mouse3D.x) ? mouse3D.x : mouseX * SPACE_W * 0.5;
+      const myWorld = isFinite(mouse3D.y) ? mouse3D.y : mouseY * SPACE_H * 0.5;
+
       const tc = [0, 0, 0];
 
       for (let i = 0; i < PARTICLE_COUNT; i++) {
@@ -441,28 +452,29 @@ export default function ThreeBackground() {
         pVY[i] *= damp;
         pVZ[i] *= damp;
 
-        pX[i] += pVX[i] + (t === 0 ? 0 : 0);
+        pX[i] += pVX[i];
         pY[i] += pVY[i];
         pZ[i] += pVZ[i];
 
         const hw = SPACE_W / 2, hh = SPACE_H / 2, hd = SPACE_D / 2;
         if (pX[i] > hw) pX[i] = -hw;
-        if (pX[i] < -hw) pX[i] = hw;
+        else if (pX[i] < -hw) pX[i] = hw;
         if (pY[i] > hh) pY[i] = -hh;
-        if (pY[i] < -hh) pY[i] = hh;
+        else if (pY[i] < -hh) pY[i] = hh;
         if (pZ[i] > hd) pZ[i] = -hd;
-        if (pZ[i] < -hd) pZ[i] = hd;
-
-        let opacity = 1.0;
-        if (t === 2) {
-          opacity = 0.4 + Math.sin(time * 8 + pPhase[i]) * 0.4;
-        }
+        else if (pZ[i] < -hd) pZ[i] = hd;
 
         const mi = tc[t]++;
-        _matrix.makeTranslation(pX[i], pY[i], pZ[i]);
-        if (t === 2) _matrix.multiply(new THREE.Matrix4().makeScale(opacity * 1.2, opacity * 1.2, opacity * 1.2));
+        if (t === 2) {
+          const opacity = 0.4 + Math.sin(time * 8 + pPhase[i]) * 0.4;
+          const s = opacity * 1.2;
+          _scale.makeScale(s, s, s);
+          _matrix.makeTranslation(pX[i], pY[i], pZ[i]);
+          _matrix.multiply(_scale);
+        } else {
+          _matrix.makeTranslation(pX[i], pY[i], pZ[i]);
+        }
         meshes[t].setMatrixAt(mi, _matrix);
-        typeMeshIdx[t] = mi;
       }
 
       meshes.forEach((m, ti) => {
@@ -470,6 +482,7 @@ export default function ThreeBackground() {
         m.instanceMatrix.needsUpdate = true;
       });
 
+      // Connection lines — N_CONNECT stratified sample covers the full spatial field
       let lineCount = 0;
       for (let i = 0; i < N_CONNECT && lineCount < MAX_LINES - 1; i++) {
         for (let j = i + 1; j < N_CONNECT && lineCount < MAX_LINES - 1; j++) {
@@ -482,7 +495,6 @@ export default function ThreeBackground() {
             const c1 = typeColors[pType[i]];
             const c2 = typeColors[pType[j]];
             _col.lerpColors(c1, c2, 0.5);
-
             const base = lineCount * 6;
             linePosArr[base] = pX[i]; linePosArr[base + 1] = pY[i]; linePosArr[base + 2] = pZ[i];
             linePosArr[base + 3] = pX[j]; linePosArr[base + 4] = pY[j]; linePosArr[base + 5] = pZ[j];
@@ -511,10 +523,17 @@ export default function ThreeBackground() {
         am.rotation.z += 0.0001;
       });
 
-      heroShapes.forEach(({ mesh, rx, ry, rz }) => {
-        mesh.rotation.x += rx;
-        mesh.rotation.y += ry;
-        mesh.rotation.z += rz;
+      // Raycaster-based hero shape hover: scale to 1.4× on intersection
+      const heroIntersects = raycaster.intersectObjects(heroMeshes, false);
+      const hoveredIdx = heroIntersects.length > 0 ? heroMeshes.indexOf(heroIntersects[0].object as THREE.Mesh) : -1;
+
+      heroShapes.forEach((h, idx) => {
+        h.mesh.rotation.x += h.rx;
+        h.mesh.rotation.y += h.ry;
+        h.mesh.rotation.z += h.rz;
+        const targetScale = idx === hoveredIdx ? h.baseScale * 1.4 : h.baseScale;
+        h.currentScale += (targetScale - h.currentScale) * 0.1;
+        h.mesh.scale.setScalar(h.currentScale);
       });
 
       const chromaAmount = Math.min(Math.abs(scrollVelocity) * 0.5, 6);
