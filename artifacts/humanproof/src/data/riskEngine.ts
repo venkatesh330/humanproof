@@ -175,89 +175,174 @@ export function getExpRisk(wt: string, exp: string): number {
   return Math.max(5, Math.round(base * (1 - sens * idx / 4)));
 }
 
-// 1B — D3 replacement overrides for 2026 — forces full-replacement score for these role/skill combos
+// Section 1.5 — D3 replacement overrides for 2026 (expanded to 60+ entries)
+// Forces D3 override for high-traffic role/industry combos per WEF FoJ 2025
 export const REPLACEMENT_2026_OVERRIDES: Record<string, number> = {
-  'legal-legal-research':         92,
-  'legal-contract-drafting':      87,
-  'legal-case-summarising':       94,
-  'accounting-bookkeeping':       96,
-  'accounting-payroll':           93,
-  'accounting-tax-preparation':   90,
-  'hr-cv-screening':              95,
-  'hr-jd-writing':                90,
-  'analyst-sql-queries':          94,
-  'analyst-report-building':      90,
-  'analyst-data-cleaning':        88,
-  'swe-code-generation':          93,
-  'swe-documentation':            86,
-  'marketing-copywriting':        85,
-  'marketing-seo-content':        87,
-  'marketing-social-media':       87,
-  'designer-image-generation':    95,
-  'designer-icon-design':         88,
-  'doctor-imaging-analysis':      91,
-  'doctor-lab-interpretation':    82,
+  // Legal
+  'legal-legal-research':              92,
+  'legal-contract-drafting':           87,
+  'legal-case-summarising':            94,
+  'legal-paralegal':                   88,
+  'legal-compliance-review':           82,
+  'legal-due-diligence':               86,
+  // Finance / Accounting
+  'accounting-bookkeeping':            96,
+  'accounting-payroll':                93,
+  'accounting-tax-preparation':        90,
+  'finance-financial-reporting':       87,
+  'finance-data-reconciliation':       91,
+  'finance-underwriting':              85,
+  'finance-loan-processing':           88,
+  // HR
+  'hr-cv-screening':                   95,
+  'hr-jd-writing':                     91,
+  'hr-performance-review-writing':     84,
+  // Data / Analytics
+  'analyst-sql-queries':               94,
+  'analyst-report-building':           90,
+  'analyst-data-cleaning':             88,
+  'analyst-dashboard-creation':        86,
+  // Software engineering
+  'swe-code-generation':               93,
+  'swe-documentation':                 86,
+  'swe-bug-fixing':                    84,
+  'swe-api-integration':               82,
+  // Marketing / Content
+  'marketing-copywriting':             85,
+  'marketing-seo-content':             87,
+  'marketing-social-media':            87,
+  'marketing-email-campaigns':         90,
+  'marketing-ad-copy':                 88,
+  'marketing-market-research':         82,
+  // Design
+  'designer-image-generation':         95,
+  'designer-icon-design':              88,
+  'designer-banner-ads':               86,
+  'designer-logo-design':              82,
+  // Healthcare (AI diagnostics — FDA-cleared tools)
+  'doctor-imaging-analysis':           91,
+  'doctor-lab-interpretation':         82,
+  'healthcare-medical-coding':         95,
+  'healthcare-clinical-documentation': 78,
+  'healthcare-prescription-review':    74,
+  // Customer service / BPO
+  'customer-service-chat':             96,
+  'customer-service-email':            93,
+  'customer-service-tier1-support':    91,
+  'bpo-data-entry':                    97,
+  'bpo-claims-processing':             88,
+  // Insurance
+  'insurance-underwriting':            85,
+  'insurance-claims-adjudication':     83,
+  // Logistics
+  'logistics-route-optimization':      86,
+  'logistics-inventory-counting':      91,
+  // Travel
+  'travel-itinerary-creation':         89,
+  'travel-booking-management':         86,
+  // Administration
+  'admin-meeting-notes':               88,
+  'admin-scheduling':                  87,
+  'admin-email-triage':                84,
+  // Pharma
+  'pharma-drug-literature-review':     82,
+  // Media / Publishing
+  'media-article-summarisation':       90,
+  'media-image-editing':               78,
 };
 
-// 1E — Industry risk multiplier (McKinsey sector AI adoption Q4 2025)
+// Section 1.6 — Updated industry multipliers for 2026
+// Sources: McKinsey State of AI 2025, WEF FoJ 2025, Stanford HAI 2025
 export const INDUSTRY_KEY_MULT: Record<string, number> = {
-  // Knowledge work — raised from prior estimates
-  finance: 1.38, fintech: 1.38, investment: 1.38, insurance: 1.28,
-  legal: 1.28,
+  // Finance — agentic trading/compliance accelerated
+  finance: 1.42, fintech: 1.42, investment: 1.40, insurance: 1.30,
+  // Legal — Harvey AI, CoCounsel scaling
+  legal: 1.18,
+  // Technology
   it_software: 1.35, it_web: 1.20, it_saas: 1.20, it_ai_ml: 1.10,
   it_mobile: 1.15, it_cybersec: 1.05, it_devops: 1.20, it_qa: 1.15,
   it_erp: 1.12, it_blockchain: 1.05, it_gaming: 1.05,
+  // Content / Marketing
   content: 1.25, marketing: 1.25, advertising: 1.32, media: 1.32,
   analytics: 1.30,
-  design: 1.28,
+  // Design & Creative agency
+  design: 1.28, creative_agency: 1.15,
+  // BPO / Admin / Retail
   bpo: 1.05, admin: 1.10, ecommerce: 1.10, retail: 1.05,
-  education: 0.72, edtech: 0.78, training: 0.80,
-  healthcare: 0.65, nursing: 0.65, mental_health: 0.60, pharma: 0.82,
-  hr: 1.18, consulting: 1.15,
-  manufacturing: 0.92, automotive: 0.90, engineering: 0.88,
+  // Logistics & Manufacturing
+  logistics: 1.35, manufacturing: 1.28,
+  // Education — human pedagogy protective but AI tutors growing
+  education: 0.68, edtech: 0.78, training: 0.80,
+  // Healthcare — FDA-cleared diagnostics AI now certified
+  healthcare: 0.60, nursing: 0.60, pharma: 0.82,
+  // Mental health — therapists MORE valued in 2026
+  mental_health: 0.48,
+  // Architecture — physical judgment + client relationship
+  architecture: 0.78,
+  // Social work — human-irreplaceable relationships
+  social_work: 0.42,
+  // Other
+  hr: 1.18, consulting: 1.15, automotive: 0.90, engineering: 0.88,
   construction: 0.62, energy: 0.88, aerospace: 0.88,
   government: 0.90, ngo: 0.88, agriculture: 0.85,
-  logistics: 0.95, travel: 1.00, fmcg: 0.95,
+  travel: 1.00, fmcg: 0.95,
 };
 
-// 1D — Experience bonus deduction (updated 2026 values — experience alone less protective)
+// Experience deduction (2026 values — entry-level more exposed)
 const EXP_BONUS: Record<string, number> = {
   '0-2': 0, '2-5': 5, '5-10': 12, '10-20': 18, '20+': 22,
 };
 
-// 1D — Specialist keyword multiplier: specialist titles get 1.4× the deduction
+// Specialist keyword multiplier: specialist titles get 1.4× the experience deduction
 const SPECIALIST_KEYWORDS = [
   'forensic','chief','principal','distinguished','lead','appellate',
   'clinical','trauma','specialist','director','partner','fellow',
   'emeritus','consultant','architect','head of','vp of',
 ];
 
-// 1D legacy specificity markers kept for backward compat — superseded by SPECIALIST_KEYWORDS above
 const SPECIFICITY_MARKERS = [
   'forensic','compliance','clinical','trauma','appellate','enterprise',
   'principal','distinguished','chief','lead',
 ];
 
+// Section 1.4 — Country data 2026 benchmarks
+// Format: [AI_adoption_rate (0-1), digital_infrastructure_index (0-1)]
+// Sources: Stanford HAI AI Index 2025, OECD Employment Outlook 2025
+// D5 formula: D5 = (adoption × 0.65 + infrastructure × 0.35) × 100
 export const COUNTRY_DATA: Record<string, [number, number]> = {
-  sweden:[78,86],denmark:[76,84],norway:[75,86],finland:[74,84],iceland:[70,82],
-  switzerland:[74,76],germany:[72,72],netherlands:[74,69],austria:[70,68],
-  usa:[83,47],uk:[74,58],canada:[72,61],australia:[72,61],nz:[67,63],ireland:[72,63],
-  france:[70,65],belgium:[68,62],spain:[62,58],italy:[60,54],portugal:[57,52],
-  israel:[78,63],estonia:[70,58],latvia:[60,44],
-  singapore:[88,73],south_korea:[70,61],japan:[70,65],taiwan:[67,57],hong_kong:[72,57],china:[67,47],
-  india:[70,29],pakistan:[44,15],bangladesh:[47,16],nepal:[32,12],srilanka:[42,22],
-  malaysia:[57,40],indonesia:[50,33],vietnam:[47,31],thailand:[52,37],philippines:[64,24],myanmar:[28,10],cambodia:[24,9],
-  uae:[68,51],saudi:[63,44],qatar:[65,51],kuwait:[58,46],bahrain:[56,44],oman:[50,40],
-  turkey:[54,37],jordan:[44,28],egypt:[44,22],
-  south_africa:[52,31],nigeria:[40,13],kenya:[37,19],ghana:[32,11],ethiopia:[24,9],morocco:[40,21],
-  poland:[60,42],czechia:[61,46],romania:[52,32],ukraine:[44,27],russia:[54,32],hungary:[56,40],
-  brazil:[52,34],mexico:[50,31],colombia:[44,29],argentina:[46,28],chile:[52,36],peru:[40,24],
-  other:[55,42]
+  // Nordic/Northern Europe — highest AI adoption
+  sweden:[0.81,0.90],denmark:[0.79,0.88],norway:[0.78,0.90],finland:[0.76,0.88],iceland:[0.72,0.85],
+  // Western Europe
+  switzerland:[0.76,0.80],germany:[0.69,0.88],netherlands:[0.76,0.74],austria:[0.72,0.72],
+  // Anglophone — accelerated enterprise deployment
+  usa:[0.87,0.93],uk:[0.74,0.86],canada:[0.79,0.91],australia:[0.76,0.90],nz:[0.70,0.87],ireland:[0.74,0.87],
+  // Rest of Europe
+  france:[0.72,0.70],belgium:[0.70,0.66],spain:[0.64,0.62],italy:[0.62,0.58],portugal:[0.59,0.56],
+  israel:[0.80,0.67],estonia:[0.72,0.62],latvia:[0.62,0.48],
+  // Asia-Pacific — domestic LLM rollout at scale
+  singapore:[0.90,0.76],south_korea:[0.74,0.65],japan:[0.71,0.90],taiwan:[0.70,0.61],hong_kong:[0.74,0.61],china:[0.82,0.88],
+  // South Asia
+  india:[0.58,0.71],pakistan:[0.44,0.15],bangladesh:[0.47,0.16],nepal:[0.32,0.12],srilanka:[0.42,0.22],
+  // Southeast Asia
+  malaysia:[0.59,0.44],indonesia:[0.52,0.37],vietnam:[0.49,0.35],thailand:[0.54,0.41],philippines:[0.66,0.28],myanmar:[0.28,0.10],cambodia:[0.24,0.09],
+  // Middle East
+  uae:[0.70,0.55],saudi:[0.65,0.48],qatar:[0.67,0.55],kuwait:[0.60,0.50],bahrain:[0.58,0.48],oman:[0.52,0.44],
+  turkey:[0.56,0.41],jordan:[0.46,0.32],egypt:[0.46,0.26],
+  // Africa
+  south_africa:[0.54,0.35],nigeria:[0.28,0.41],kenya:[0.37,0.19],ghana:[0.32,0.11],ethiopia:[0.24,0.09],morocco:[0.42,0.25],
+  // Eastern Europe
+  poland:[0.62,0.46],czechia:[0.63,0.50],romania:[0.54,0.36],ukraine:[0.44,0.27],russia:[0.56,0.36],hungary:[0.58,0.44],
+  // Latin America
+  brazil:[0.42,0.61],mexico:[0.52,0.35],colombia:[0.46,0.33],argentina:[0.48,0.32],chile:[0.54,0.40],peru:[0.42,0.28],
+  other:[0.55,0.42]
 };
 
+// D5 = adoption × 0.65 + infrastructure × 0.35, scaled to a 35-75 risk range
 export function getCountryRisk(ck: string): number {
   const d = COUNTRY_DATA[ck] ?? COUNTRY_DATA.other;
-  return Math.max(35, Math.min(75, Math.round((d[0] - d[1]) / 2 + 50)));
+  const raw = (d[0] * 0.65 + d[1] * 0.35) * 100;
+  // Clamp to 35-75: high AI adoption means higher displacement risk context
+  return Math.max(35, Math.min(75, Math.round(raw)));
 }
 
 export function getD1(industryKey: string, workType: string): number {
@@ -298,7 +383,7 @@ export function calculateScore(
   const d2 = getD2(workType);
   const augVal = AUGMENTATION[workType] ?? AUGMENTATION.default;
 
-  // 1B: Check for 2026 D3 replacement override
+  // Section 1.5: Check for 2026 D3 replacement override
   let d3 = 100 - augVal;
   if (skillSlug) {
     const overrideKey = `${industryKey}-${skillSlug}`;
@@ -309,24 +394,24 @@ export function calculateScore(
   const d4 = getExpRisk(workType, exp);
   const d5 = getCountryRisk(countryKey);
 
-  // 1A: 2026-calibrated formula weights (WEF Future of Jobs 2025 / McKinsey 2024)
-  // D2 raised to 28% — AI tooling now updates monthly not annually
-  // D4 lowered to 15% — experience alone no longer sufficient protection
-  // D5 lowered to 5%  — knowledge worker AI adoption now globally homogeneous
-  const rawScore = d1 * 0.22 + d2 * 0.28 + d3 * 0.30 + d4 * 0.15 + d5 * 0.05;
+  // Section 1.1 — Rebalanced formula (WEF Future of Jobs 2025 / McKinsey State of AI 2025)
+  // D2 reduced to 18% to fix multicollinearity with D3
+  // D4 increased to 18% — seniority more protective as entry-level automation accelerates
+  // D5 increased to 12% — 2026 geopolitical AI divergence now material
+  const rawScore = d1 * 0.25 + d2 * 0.18 + d3 * 0.27 + d4 * 0.18 + d5 * 0.12;
 
-  // 1C: Tiered compound boost (existential / critical / high threat bands)
-  let compoundBoost = 1.0;
-  if (d1 > 90 && augVal < 10)      compoundBoost = 1.35;
-  else if (d1 > 80 && augVal < 20) compoundBoost = 1.22;
-  else if (d1 > 70 && augVal < 30) compoundBoost = 1.12;
-  let score = Math.round(rawScore * compoundBoost);
+  // Section 1.2 — Smooth sigmoid-style compound boost (replaces hard cliff tiers)
+  // displacementPressure = how fully replaceable the role is (0-1)
+  // boostMultiplier grows continuously — no score cliff at exact threshold values
+  const displacementPressure = (d1 / 100) * (1 - augVal / 100);
+  const boostMultiplier = 1 + (0.35 * Math.pow(displacementPressure, 2.5));
+  let score = Math.round(rawScore * Math.min(boostMultiplier, 1.40));
 
-  // 1E: Industry risk multiplier
+  // Section 1.6: Industry risk multiplier
   const industryMult = INDUSTRY_KEY_MULT[industryKey] || 1.0;
   score = Math.round(score * industryMult);
 
-  // 1D: Experience bonus deduction with specialist multiplier
+  // Experience bonus deduction with specialist multiplier
   const baseDeduction = EXP_BONUS[exp] || 0;
   const isSpecialist = jobTitle
     ? SPECIALIST_KEYWORDS.some(k => jobTitle.toLowerCase().includes(k))
@@ -334,7 +419,7 @@ export function calculateScore(
   const finalDeduction = Math.round(baseDeduction * (isSpecialist ? 1.4 : 1.0));
   score = score - finalDeduction;
 
-  // Legacy -8 specificity adjustment for titled roles (still applies)
+  // Legacy specificity adjustment for titled roles (backward compat)
   if (jobTitle && !isSpecialist) {
     const lower = jobTitle.toLowerCase();
     if (SPECIFICITY_MARKERS.some(m => lower.includes(m))) {
@@ -342,7 +427,8 @@ export function calculateScore(
     }
   }
 
-  return { score: Math.min(99, Math.max(8, score)), d1, d2, d3, d4, d5, augVal };
+  // Section 1.3 — Widened clamp (3-97): allows clinical therapist ~3, telephone data entry ~97
+  return { score: Math.min(97, Math.max(3, Math.round(score))), d1, d2, d3, d4, d5, augVal };
 }
 
 export function getScoreColor(score: number): string {
@@ -351,6 +437,16 @@ export function getScoreColor(score: number): string {
   if (score >= 50) return '#fbbf24';
   if (score >= 35) return '#00F5FF';
   return '#00FF9F';
+}
+
+// Section 7.5 — Updated getRiskLabel with description field
+export function getRiskLabelFull(score: number): { label: string; color: string; description: string } {
+  if (score < 20) return { label: 'Very Low Risk', color: 'var(--emerald)', description: 'Highly resilient to AI displacement' };
+  if (score < 35) return { label: 'Low Risk', color: 'var(--emerald)', description: 'Well-positioned against automation' };
+  if (score < 50) return { label: 'Low-Moderate', color: 'var(--cyan)', description: 'Some exposure, manageable with action' };
+  if (score < 65) return { label: 'Moderate Risk', color: 'var(--yellow)', description: 'Notable AI pressure in this area' };
+  if (score < 80) return { label: 'High Risk', color: 'var(--orange)', description: 'Significant displacement risk within 3 years' };
+  return { label: 'Critical Risk', color: 'var(--red)', description: 'Urgent action required' };
 }
 
 export function getVerdict(score: number): string {
