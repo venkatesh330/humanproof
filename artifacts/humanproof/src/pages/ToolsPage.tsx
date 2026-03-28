@@ -176,7 +176,7 @@ export default function ToolsPage() {
     <div style={{ '--nav-height': '70px', paddingTop: 'calc(var(--nav-height) + 20px)', minHeight: '100vh', position: 'relative', zIndex: 2 } as any}>
       {/* Score Bar */}
       {(jobRiskScore !== null || skillRiskScore !== null || humanScore !== null) && (
-        <div style={{ background: 'rgba(10,10,31,0.95)', borderBottom: '1px solid var(--border)', padding: '8px 40px', display: 'flex', gap: 24, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div style={{ background: 'rgba(10,10,31,0.95)', borderBottom: '1px solid var(--border)', padding: 'clamp(8px,2vw,12px) clamp(16px,5vw,40px)', display: 'flex', gap: 'clamp(12px,3vw,24px)', flexWrap: 'wrap', justifyContent: 'center' }}>
           {jobRiskScore !== null && (
             <span style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)' }}>
               Job Risk: <strong style={{ color: 'var(--cyan)' }}>{jobRiskScore}</strong>
@@ -198,7 +198,7 @@ export default function ToolsPage() {
       {/* Section 7.3 — Tab Bar using --nav-height */}
       {/* Section 7.4 — ARIA tab list for keyboard navigation */}
       <div style={{ background: 'rgba(10,10,31,0.9)', borderBottom: '1px solid var(--border)', backdropFilter: 'blur(12px)', position: 'sticky', top: 'var(--nav-height)', zIndex: 10 }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px', overflowX: 'auto' }}>
+        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 clamp(12px,4vw,24px)', overflowX: 'auto' }}>
           <div
             ref={tabBarRef}
             role="tablist"
@@ -228,7 +228,8 @@ export default function ToolsPage() {
                 onMouseEnter={e => { if (activeTab !== tab.key) e.currentTarget.style.color = 'var(--text)'; }}
                 onMouseLeave={e => { if (activeTab !== tab.key) e.currentTarget.style.color = 'var(--text2)'; }}
               >
-                {tab.label}
+                <span className="tab-label-full">{tab.label}</span>
+                <span className="tab-label-short">{tab.shortLabel}</span>
               </button>
             ))}
           </div>
@@ -236,7 +237,7 @@ export default function ToolsPage() {
       </div>
 
       {/* Section 7.2 — Responsive content area */}
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 16px 80px' }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 clamp(12px,4vw,24px) clamp(60px,10vw,100px)' }}>
         {/* Section 6.3 — Per-tab drift banner: only shown on tabs relevant to the drift source */}
         {!isDriftDismissed && driftRelevantForTab && (
           <div style={{ marginTop: 24 }}>

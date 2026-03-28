@@ -1758,3 +1758,314 @@ footer {
   .hero-left .hero-cta-row { justify-content: center; }
   .hero-right { flex: none; width: 100%; max-width: 420px; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   FLUID RESPONSIVE SYSTEM — Full screen-adaptive optimization
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Fluid spacing custom properties ── */
+:root {
+  --space-xs:  clamp(8px,  2vw,  12px);
+  --space-sm:  clamp(12px, 3vw,  20px);
+  --space-md:  clamp(16px, 4vw,  28px);
+  --space-lg:  clamp(24px, 5vw,  48px);
+  --space-xl:  clamp(40px, 8vw,  80px);
+  --space-2xl: clamp(60px, 10vw, 120px);
+  --side-pad:  clamp(16px, 5vw,  60px);
+}
+
+/* ── Notched phone safe areas ── */
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.navbar {
+  padding-left: max(40px, env(safe-area-inset-left));
+  padding-right: max(40px, env(safe-area-inset-right));
+}
+.footer-glass {
+  padding-bottom: max(30px, env(safe-area-inset-bottom));
+}
+
+/* ── Touch targets: all interactive elements min 44px tap zone ── */
+button, [role="button"], [role="tab"], a, select, input {
+  min-height: 44px;
+}
+.hero-badge, .ticker-item, .skill-bullet, .gz { min-height: unset; }
+.nav-links a { min-height: 44px; display: flex; align-items: center; }
+
+/* ── Make comparison table scroll instead of overflow ── */
+.comparison-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.comparison-table-wrap .comparison-table {
+  min-width: 500px;
+}
+/* Remove double border if table was already bordered */
+.comparison-table-wrap table { border: none; }
+
+/* ── Fluid section padding ── */
+.section {
+  padding: var(--space-xl) var(--side-pad);
+}
+.section-full {
+  padding: var(--space-xl) var(--side-pad);
+}
+.products-section {
+  padding: var(--space-xl) var(--side-pad) var(--space-lg);
+}
+
+/* ── Fluid hero ── */
+.hero {
+  padding: clamp(90px, 18vw, 140px) var(--side-pad) clamp(60px, 10vw, 90px);
+}
+.hero-split {
+  padding: clamp(90px, 18vw, 130px) var(--side-pad) clamp(60px, 8vw, 80px);
+}
+
+/* ── Fluid hero stats: always wrap to 2 col on narrow ── */
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: clamp(16px, 4vw, 40px);
+}
+
+/* ── Hero CTA row: always vertical on very small phones ── */
+@media (max-width: 420px) {
+  .hero-cta-row { flex-direction: column; align-items: stretch; }
+  .hero-cta-row .btn-primary,
+  .hero-cta-row .btn-teal { width: 100%; text-align: center; justify-content: center; }
+}
+
+/* ── Calculator page fluid ── */
+.calc-page { padding-top: clamp(70px, 14vw, 100px); }
+.calc-hero { padding: clamp(40px, 8vw, 70px) var(--side-pad) clamp(24px, 5vw, 48px); }
+.calc-wrapper { padding: 0 var(--side-pad) clamp(60px, 10vw, 100px); }
+.calc-card { padding: clamp(20px, 5vw, 44px); }
+
+/* ── Result panel: fluid score size ── */
+.result-score { font-size: clamp(2.4rem, 8vw, 3.8rem); }
+.result-header { padding: clamp(16px, 4vw, 28px) clamp(16px, 4vw, 32px); }
+.result-gauge,
+.dim-bars,
+.skill-sections,
+.result-disclaimer,
+.transition-section { padding: clamp(14px, 3vw, 24px) clamp(16px, 4vw, 32px); }
+
+/* ── Dimension label: auto width so it can shrink ── */
+.dim-row { flex-wrap: wrap; gap: 8px; }
+.dim-label { width: auto; min-width: 80px; max-width: 160px; font-size: clamp(0.6rem, 2vw, 0.72rem); }
+
+/* ── Footer: fluid grid ── */
+.footer-glass { padding-left: var(--side-pad); padding-right: var(--side-pad); padding-top: 0; }
+.footer-grid { gap: clamp(24px, 5vw, 48px); }
+.footer-gradient-sep { margin-left: calc(-1 * var(--side-pad)); margin-right: calc(-1 * var(--side-pad)); margin-bottom: clamp(32px, 6vw, 60px); }
+
+/* ── Stat band: fluid ── */
+.stat-band { padding: clamp(24px, 5vw, 44px) var(--side-pad); }
+.stat-num { font-size: clamp(1.6rem, 5vw, 2.4rem); }
+
+/* ── CTA section: fluid ── */
+.cta-section { padding: clamp(48px, 8vw, 90px) var(--side-pad); }
+
+/* ── Cards: fluid padding ── */
+.card { padding: clamp(18px, 4vw, 28px); }
+.pricing-card { padding: clamp(24px, 5vw, 40px) clamp(18px, 4vw, 28px); }
+.resource-card { padding: clamp(16px, 3vw, 24px); }
+
+/* ══════════════════════════════
+   TABLET BREAKPOINT (1024px)
+   ══════════════════════════════ */
+@media (max-width: 1024px) {
+  .footer-grid { grid-template-columns: 2fr 1fr 1fr; }
+  .footer-grid > .footer-brand { grid-column: 1 / -1; }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .hero-right { flex: 0 0 300px; }
+  .hero-split { gap: 40px; }
+}
+
+/* ── Auto-scrollable tables inside cards (no JSX wrapper needed) ── */
+.card table, .glass-card table {
+  width: 100%;
+  display: table; /* default */
+}
+@media (max-width: 600px) {
+  .card table, .glass-card table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    min-width: 360px;
+    border-radius: 8px;
+  }
+}
+
+/* ── Tab label responsive: full label desktop, short label mobile ── */
+.tab-label-short { display: none; }
+.tab-label-full  { display: inline; }
+@media (max-width: 580px) {
+  .tab-label-short { display: inline; }
+  .tab-label-full  { display: none; }
+}
+
+/* ══════════════════════════════
+   MOBILE BREAKPOINT (768px)
+   ══════════════════════════════ */
+@media (max-width: 768px) {
+  /* Navbar */
+  .navbar {
+    padding: 0 clamp(16px, 4vw, 24px);
+    padding-left: max(clamp(16px, 4vw, 24px), env(safe-area-inset-left));
+    padding-right: max(clamp(16px, 4vw, 24px), env(safe-area-inset-right));
+  }
+  /* Hero */
+  .hero-title { font-size: clamp(1.85rem, 8vw, 2.8rem); }
+  .hero-subtitle { font-size: clamp(0.9rem, 3.5vw, 1.1rem); }
+  .hero-stat-num { font-size: clamp(1.4rem, 5vw, 2rem); }
+  .hero-stat-label { font-size: clamp(0.65rem, 2vw, 0.78rem); }
+  /* Buttons */
+  .btn-primary, .btn-teal {
+    padding: clamp(10px, 3vw, 14px) clamp(16px, 5vw, 28px);
+    font-size: clamp(0.72rem, 2.5vw, 0.82rem);
+  }
+  /* Calculator */
+  .calc-grid { grid-template-columns: 1fr; }
+  .calc-field.full { grid-column: 1; }
+  .calc-hero h1 { font-size: clamp(1.5rem, 6vw, 2.2rem); }
+  .calc-btn { padding: clamp(14px, 3.5vw, 18px); font-size: clamp(0.8rem, 2.5vw, 0.9rem); }
+  /* Result */
+  .result-score-wrap { flex-wrap: wrap; gap: 12px; }
+  .result-conf { text-align: left; }
+  .skill-cols { grid-template-columns: 1fr; }
+  /* Footer */
+  .footer-grid { grid-template-columns: 1fr 1fr; }
+  .footer-grid > .footer-brand { grid-column: 1 / -1; }
+  .footer-bottom { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .footer-email-wrap { flex-direction: column; gap: 8px; }
+  .footer-email-btn { width: 100%; }
+  /* Tab bar */
+  [role="tablist"] { gap: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  [role="tablist"]::-webkit-scrollbar { display: none; }
+  [role="tab"] { flex-shrink: 0; padding: 12px 14px !important; font-size: 0.72rem !important; white-space: nowrap; }
+  /* Tools inner */
+  [role="tabpanel"] > div { padding: 20px 0 !important; }
+  /* Score bar */
+  .score-bar { padding: 8px var(--side-pad) !important; gap: 12px !important; flex-wrap: wrap !important; }
+  /* Section headers */
+  .section-title { font-size: clamp(1.4rem, 5vw, 2rem); }
+  /* Products section */
+  .products-section { padding: clamp(60px, 10vw, 100px) var(--side-pad) clamp(40px, 8vw, 80px); }
+  /* Anim toggle hidden */
+  .anim-toggle { display: none !important; }
+  /* Stats band */
+  .stat-band-inner { gap: clamp(16px, 4vw, 32px); }
+  /* Pricing */
+  .pricing-grid { grid-template-columns: 1fr; max-width: 480px; margin: 0 auto; }
+  /* Comparison table */
+  .comparison-table-wrap { border-radius: 8px; }
+  /* UpskillingRoadmap course cards */
+  .course-card { flex-direction: column !important; }
+  .course-card-actions { flex-direction: row !important; align-items: center !important; }
+  /* ScoreDrift */
+  .drift-summary { flex-direction: column !important; gap: 12px !important; }
+  /* Missing deps */
+  .missing-deps-row { flex-wrap: wrap; }
+  /* Reality check / comparison table inner text */
+  .comparison-table th,
+  .comparison-table td { padding: 10px 12px; font-size: 0.82rem; }
+}
+
+/* ══════════════════════════════
+   SMALL PHONE (480px)
+   ══════════════════════════════ */
+@media (max-width: 480px) {
+  /* Typography */
+  .hero-title { font-size: clamp(1.6rem, 9vw, 2rem); }
+  .section-title { font-size: clamp(1.3rem, 7vw, 1.8rem); }
+  .result-score { font-size: clamp(2rem, 10vw, 2.8rem); }
+  /* Calc */
+  .calc-page { padding-top: 70px; }
+  .calc-hero { padding-top: 40px; }
+  .exp-btn { min-width: 60px; font-size: 0.7rem; padding: 8px 10px; }
+  /* Tab labels */
+  [role="tab"] { padding: 10px 10px !important; font-size: 0.68rem !important; letter-spacing: 0.03em !important; }
+  /* Quiz options */
+  .quiz-option { padding: 12px 14px !important; font-size: 0.85rem !important; }
+  /* Skill cards */
+  .skill-card-grid { grid-template-columns: 1fr !important; }
+  /* Source cards */
+  .source-cards-grid { grid-template-columns: 1fr 1fr !important; }
+  /* Resume banner */
+  .resume-banner-actions { flex-direction: column !important; align-items: stretch !important; }
+  /* Footer */
+  .footer-grid { grid-template-columns: 1fr; }
+  /* Pricing */
+  .pricing-grid { padding: 0 var(--side-pad); }
+  /* Grid auto-fit minimum narrower */
+  .grid-3 { grid-template-columns: 1fr; }
+  .grid-2 { grid-template-columns: 1fr; }
+  /* Dimension label wraps */
+  .dim-label { max-width: 100%; width: 100%; font-size: 0.62rem; margin-bottom: 2px; }
+  .dim-row { align-items: flex-start; }
+  /* Hero stats in 2 columns always */
+  .hero-stats { grid-template-columns: 1fr 1fr; }
+  /* Gauge zone wrap */
+  .gauge-zone { gap: 8px; }
+  /* Stat band: 2-column grid */
+  .stat-band-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
+}
+
+/* ══════════════════════════════
+   TINY PHONE (375px and below)
+   ══════════════════════════════ */
+@media (max-width: 375px) {
+  :root { --side-pad: 14px; }
+  .hero-title { font-size: 1.55rem; }
+  .section-title { font-size: 1.25rem; }
+  .hero-stat-num { font-size: 1.3rem; }
+  .nav-logo { font-size: 1rem !important; }
+  .calc-card { padding: 16px; }
+  .calc-btn { letter-spacing: 0.05em; }
+  .result-score { font-size: 2rem; }
+  .ac-dropdown { max-height: 220px; }
+  /* Single column everything */
+  .stat-band-inner { grid-template-columns: 1fr 1fr; }
+  .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  /* Pricing badge won't overflow */
+  .pricing-badge { font-size: 0.6rem; padding: 3px 10px; }
+  /* Comparison table cells more compact */
+  .comparison-table th,
+  .comparison-table td { padding: 8px 10px; font-size: 0.78rem; }
+}
+
+/* ══════════════════════════════
+   LANDSCAPE PHONE
+   ══════════════════════════════ */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hero { min-height: auto; padding-top: clamp(80px, 15vh, 110px); padding-bottom: 40px; }
+  .hero-split { min-height: auto; padding-top: clamp(80px, 15vh, 110px); }
+  .calc-page { padding-top: 60px; }
+  /* Tighter nav */
+  .navbar { height: 54px; }
+}
+
+/* ══════════════════════════════
+   PRINT / REDUCED MOTION
+   ══════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track,
+  .lrc-fill,
+  .gauge-fill,
+  .glass-card::before,
+  .holo-badge::before,
+  .anim-toggle--on .anim-toggle-icon,
+  .anim-toggle--on::before { animation: none !important; }
+  .reveal, .reveal-left, .reveal-right, .reveal-scale, .reveal-flip {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
