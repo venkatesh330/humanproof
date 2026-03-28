@@ -38,11 +38,28 @@ export default function ShareableScoreCard() {
     setDownloading(true);
     try {
       const { default: html2canvas } = await import('html2canvas');
+      // 8D: Resolve CSS variables to hard values so html2canvas can render them
+      const CSS_VAR_OVERRIDES: Record<string, string> = {
+        '--bg': '#0f1118', '--text': '#e8e5dc', '--text2': '#8888a8',
+        '--cyan': '#00F5FF', '--emerald': '#00FF9F', '--violet': '#7C3AFF',
+        '--violet-light': '#A78BFA', '--red': '#FF4757', '--orange': '#FF7043',
+        '--yellow': '#FCD34D', '--border': 'rgba(255,255,255,0.08)',
+        '--border2': 'rgba(255,255,255,0.12)', '--mono': 'monospace',
+        '--body': 'Inter, system-ui, sans-serif',
+      };
       const canvas = await html2canvas(cardRef.current, {
         backgroundColor: '#0f1118',
         scale: 2,
         useCORS: true,
         logging: false,
+        onclone: (clonedDoc) => {
+          const el = clonedDoc.querySelector('[data-export="true"]') as HTMLElement;
+          if (el) {
+            Object.entries(CSS_VAR_OVERRIDES).forEach(([key, val]) => {
+              el.style.setProperty(key, val);
+            });
+          }
+        },
       });
       const link = document.createElement('a');
       link.download = 'my-humanproof-score.png';

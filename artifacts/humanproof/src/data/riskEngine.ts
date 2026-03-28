@@ -175,31 +175,64 @@ export function getExpRisk(wt: string, exp: string): number {
   return Math.max(5, Math.round(base * (1 - sens * idx / 4)));
 }
 
-// 1B — Industry risk multiplier (WEF / McKinsey 2025 calibrated)
+// 1B — D3 replacement overrides for 2026 — forces full-replacement score for these role/skill combos
+export const REPLACEMENT_2026_OVERRIDES: Record<string, number> = {
+  'legal-legal-research':         92,
+  'legal-contract-drafting':      87,
+  'legal-case-summarising':       94,
+  'accounting-bookkeeping':       96,
+  'accounting-payroll':           93,
+  'accounting-tax-preparation':   90,
+  'hr-cv-screening':              95,
+  'hr-jd-writing':                90,
+  'analyst-sql-queries':          94,
+  'analyst-report-building':      90,
+  'analyst-data-cleaning':        88,
+  'swe-code-generation':          93,
+  'swe-documentation':            86,
+  'marketing-copywriting':        85,
+  'marketing-seo-content':        87,
+  'marketing-social-media':       87,
+  'designer-image-generation':    95,
+  'designer-icon-design':         88,
+  'doctor-imaging-analysis':      91,
+  'doctor-lab-interpretation':    82,
+};
+
+// 1E — Industry risk multiplier (McKinsey sector AI adoption Q4 2025)
 export const INDUSTRY_KEY_MULT: Record<string, number> = {
-  finance: 1.35, fintech: 1.35, investment: 1.35, insurance: 1.28,
-  legal: 1.20,
-  it_software: 1.15, it_web: 1.15, it_saas: 1.15, it_ai_ml: 1.10,
-  it_mobile: 1.12, it_cybersec: 1.05, it_devops: 1.08, it_qa: 1.10,
+  // Knowledge work — raised from prior estimates
+  finance: 1.38, fintech: 1.38, investment: 1.38, insurance: 1.28,
+  legal: 1.28,
+  it_software: 1.35, it_web: 1.20, it_saas: 1.20, it_ai_ml: 1.10,
+  it_mobile: 1.15, it_cybersec: 1.05, it_devops: 1.20, it_qa: 1.15,
   it_erp: 1.12, it_blockchain: 1.05, it_gaming: 1.05,
-  content: 1.22, marketing: 1.20, advertising: 1.20, media: 1.18,
-  design: 1.30,
+  content: 1.25, marketing: 1.25, advertising: 1.32, media: 1.32,
+  analytics: 1.30,
+  design: 1.28,
   bpo: 1.05, admin: 1.10, ecommerce: 1.10, retail: 1.05,
-  education: 0.75, edtech: 0.78, training: 0.80,
-  healthcare: 0.70, nursing: 0.70, mental_health: 0.68, pharma: 0.82,
-  hr: 1.10, consulting: 1.05, analytics: 1.25,
+  education: 0.72, edtech: 0.78, training: 0.80,
+  healthcare: 0.65, nursing: 0.65, mental_health: 0.60, pharma: 0.82,
+  hr: 1.18, consulting: 1.15,
   manufacturing: 0.92, automotive: 0.90, engineering: 0.88,
-  construction: 0.85, energy: 0.88, aerospace: 0.88,
+  construction: 0.62, energy: 0.88, aerospace: 0.88,
   government: 0.90, ngo: 0.88, agriculture: 0.85,
   logistics: 0.95, travel: 1.00, fmcg: 0.95,
 };
 
-// 1C — Experience bonus deduction (research: 40–60% protection for deep expertise)
+// 1D — Experience bonus deduction (updated 2026 values — experience alone less protective)
 const EXP_BONUS: Record<string, number> = {
-  '0-2': 0, '2-5': 5, '5-10': 12, '10-20': 20, '20+': 20,
+  '0-2': 0, '2-5': 5, '5-10': 12, '10-20': 18, '20+': 22,
 };
 
-// 1D — Role specificity markers (narrow title = more protected, -8 pts)
+// 1D — Specialist keyword multiplier: specialist titles get 1.4× the deduction
+const SPECIALIST_KEYWORDS = [
+  'forensic','chief','principal','distinguished','lead','appellate',
+  'clinical','trauma','specialist','director','partner','fellow',
+  'emeritus','consultant','architect','head of','vp of',
+];
+
+// 1D legacy specificity markers kept for backward compat — superseded by SPECIALIST_KEYWORDS above
 const SPECIFICITY_MARKERS = [
   'forensic','compliance','clinical','trauma','appellate','enterprise',
   'principal','distinguished','chief','lead',
@@ -251,6 +284,7 @@ export function calculateScore(
   exp: string,
   countryKey: string,
   jobTitle?: string,
+  skillSlug?: string,
 ): {
   score: number;
   d1: number;
@@ -263,27 +297,45 @@ export function calculateScore(
   const d1 = getD1(industryKey, workType);
   const d2 = getD2(workType);
   const augVal = AUGMENTATION[workType] ?? AUGMENTATION.default;
-  const d3 = 100 - augVal;
+
+  // 1B: Check for 2026 D3 replacement override
+  let d3 = 100 - augVal;
+  if (skillSlug) {
+    const overrideKey = `${industryKey}-${skillSlug}`;
+    const override = REPLACEMENT_2026_OVERRIDES[overrideKey];
+    if (override !== undefined) d3 = override;
+  }
+
   const d4 = getExpRisk(workType, exp);
   const d5 = getCountryRisk(countryKey);
 
-  // 1A: 2026-calibrated formula weights (WEF Future of Jobs 2025)
-  // Increased weight on d3 (replacement vs augmentation) to reflect GenAI now
-  // threatening creative and judgment tasks, not just repetitive automation.
-  const rawScore = d1 * 0.25 + d2 * 0.15 + d3 * 0.30 + d4 * 0.20 + d5 * 0.10;
-  const compoundBoost = (d1 > 75 && augVal < 25) ? 1.08 : 1.0;
+  // 1A: 2026-calibrated formula weights (WEF Future of Jobs 2025 / McKinsey 2024)
+  // D2 raised to 28% — AI tooling now updates monthly not annually
+  // D4 lowered to 15% — experience alone no longer sufficient protection
+  // D5 lowered to 5%  — knowledge worker AI adoption now globally homogeneous
+  const rawScore = d1 * 0.22 + d2 * 0.28 + d3 * 0.30 + d4 * 0.15 + d5 * 0.05;
+
+  // 1C: Tiered compound boost (existential / critical / high threat bands)
+  let compoundBoost = 1.0;
+  if (d1 > 90 && augVal < 10)      compoundBoost = 1.35;
+  else if (d1 > 80 && augVal < 20) compoundBoost = 1.22;
+  else if (d1 > 70 && augVal < 30) compoundBoost = 1.12;
   let score = Math.round(rawScore * compoundBoost);
 
-  // 1B: Industry risk multiplier
+  // 1E: Industry risk multiplier
   const industryMult = INDUSTRY_KEY_MULT[industryKey] || 1.0;
   score = Math.round(score * industryMult);
 
-  // 1C: Experience bonus deduction (deep expertise provides 40–60% protection)
-  const expBonus = EXP_BONUS[exp] || 0;
-  score = score - expBonus;
+  // 1D: Experience bonus deduction with specialist multiplier
+  const baseDeduction = EXP_BONUS[exp] || 0;
+  const isSpecialist = jobTitle
+    ? SPECIALIST_KEYWORDS.some(k => jobTitle.toLowerCase().includes(k))
+    : false;
+  const finalDeduction = Math.round(baseDeduction * (isSpecialist ? 1.4 : 1.0));
+  score = score - finalDeduction;
 
-  // 1D: Role specificity adjustment (narrow titles are more protected)
-  if (jobTitle) {
+  // Legacy -8 specificity adjustment for titled roles (still applies)
+  if (jobTitle && !isSpecialist) {
     const lower = jobTitle.toLowerCase();
     if (SPECIFICITY_MARKERS.some(m => lower.includes(m))) {
       score -= 8;
@@ -310,17 +362,18 @@ export function getVerdict(score: number): string {
 }
 
 export function getTimeline(score: number): string {
-  if (score >= 80) return '12–18 months';
-  if (score >= 65) return '18–36 months';
-  if (score >= 50) return '2–4 years';
-  if (score >= 35) return '4–7 years';
-  return '7+ years';
+  if (score >= 85) return '6–18 months';
+  if (score >= 70) return '18–30 months';
+  if (score >= 55) return '2–4 years';
+  if (score >= 40) return '4–6 years';
+  return '6+ years';
 }
 
 export function getUrgency(score: number): string {
-  if (score >= 80) return 'Act This Week';
-  if (score >= 65) return 'Plan This Month';
-  if (score >= 50) return 'Begin This Quarter';
+  if (score >= 85) return 'Act This Week';
+  if (score >= 70) return 'Plan This Month';
+  if (score >= 55) return 'Start Planning';
+  if (score >= 40) return 'Monitor Closely';
   return 'Evolve Continuously';
 }
 
