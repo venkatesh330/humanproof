@@ -1,0 +1,345 @@
+Build a premium, cinematic, next-generation web experience for "HumanProof" — 
+a platform about AI job displacement survival. The concept is the tension between 
+human resilience and machine takeover. Every visual choice must reinforce this 
+narrative: humans fighting back against an automated world.
+
+════════════════════════════════════════
+CORE CONCEPT & NARRATIVE ATMOSPHERE
+════════════════════════════════════════
+
+The aesthetic = "Blade Runner 2049 meets Apple Vision Pro meets Linear.app"
+Feeling: High-stakes, premium, cinematic, urgent but controlled.
+NOT dystopian horror — premium survivalist intelligence.
+The user should feel: "I am the one human who saw this coming and prepared."
+
+Color Philosophy:
+- Primary dark: #03010A (near-void black, deeper than #000)
+- Secondary dark: #07050F (deep space navy)
+- Surface panels: rgba(8, 5, 20, 0.72) with backdrop blur
+- Electric cyan: #00F5FF — primary accent, "human signal in machine noise"
+- Emerald pulse: #00FF9F — "survival green", safety, growth
+- Molten violet: #7C3AFF — "AI threat color", transformation
+- Danger red: #FF2D55 — critical risk, urgency
+- Gold highlight: #FFB800 — achievement, protection unlocked
+- All gradients shift dynamically on scroll/cursor — no static colors
+
+Typography:
+- Hero headings: Clash Display or Satoshi 900 weight, tracked tight at -3px
+- Subheadings: Satoshi 700, gradient text (cyan → emerald)
+- Body: Inter 400, rgba(200, 220, 255, 0.75)
+- Data/mono: Space Mono — for scores, percentages, risk numbers
+- UI labels: 10-11px, 200 letter-spacing, uppercase — like aerospace UI
+- Glow effect on H1: text-shadow cascade with 3 layers of cyan/violet bloom
+
+════════════════════════════════════════
+WEBGL / THREE.JS BACKGROUND SYSTEM
+════════════════════════════════════════
+
+Build a Three.js scene as the global background (position: fixed, z-index: -1).
+The scene must run at 60fps on modern devices with graceful degradation.
+
+Scene: "Neural Displacement Field"
+Concept: A vast, slowly breathing 3D field of connected nodes — representing
+both human neural networks AND machine computation. As you scroll deeper into
+the page, the field becomes more "machine-like" (colder, faster, more rigid).
+At the hero section it looks organic and human. At the CTA it looks optimized.
+
+Three.js implementation details:
+
+1. PARTICLE CONSTELLATION SYSTEM
+   - 3,000–5,000 particles in 3D space (x,y,z with z depth from -200 to 200)
+   - Particles are NOT flat dots — they are tiny icosahedrons (IcosahedronGeometry, r=0.8)
+   - Three particle types in ratio 60/30/10:
+     * Human nodes: cyan (#00F5FF), soft glow, slow drift
+     * Machine nodes: violet (#7C3AFF), sharp, faster movement
+     * Displaced nodes: red (#FF2D55), flickering opacity, erratic path
+   - Connection lines drawn between nearby particles (<120 units apart)
+   - Line opacity = (1 - distance/120) * 0.15 — fades with distance
+   - Lines inherit color blend of both connected nodes
+
+2. MOUSE INTERACTION (3D)
+   - Raycast mouse position into 3D scene
+   - Particles within 80-unit radius of mouse cursor get repelled with:
+     * Force: (1 - distance/80)^2 * 2.0 outward velocity
+     * Human nodes: flee smoothly (spring damping 0.92)
+     * Machine nodes: reorganize around cursor (mild attraction instead)
+   - Camera responds to mouse: ±8deg tilt on X/Y axes, lerped at 0.04
+   - Camera Z position parallaxes with scroll: moves forward 0.3px per scroll px
+
+3. VOLUMETRIC GRADIENT MESH (behind particles)
+   - PlaneGeometry(200, 200, 80, 80) — 80x80 subdivided mesh
+   - Vertex shader: Simplex noise displacement on Y axis
+     * u_time drives slow wave: sin(x*0.4 + time*0.3) * cos(z*0.3 + time*0.2) * 8.0
+   - Fragment shader: gradient based on Y displacement height
+     * Low points: deep violet rgba(30, 5, 60, 0.6)
+     * Mid points: deep cyan rgba(0, 40, 60, 0.4)
+     * High points: bright cyan rgba(0, 245, 255, 0.08)
+   - Mesh is transparent, renderOrder -1, beneath particles
+   - Responds to scroll: wave amplitude increases from 8.0 to 18.0 as user scrolls
+
+4. AURORA LIGHT BANDS
+   - 3 large, slow-moving PlaneGeometry bands oriented at different angles
+   - Custom ShaderMaterial with:
+     * sin/cos wave patterns in fragment shader
+     * Color cycling: cyan → violet → emerald on u_time * 0.1
+     * Opacity: 0.03–0.06 (extremely subtle — atmosphere, not distraction)
+   - Bands rotate at 0.0001 radians per frame (barely perceptible)
+
+5. FLOATING 3D GEOMETRY (Hero section only)
+   - 12–15 scattered geometric shapes: mix of:
+     * Octahedron (risk/warning aesthetic)
+     * Torus wireframe (rotation = time, represents cycles)
+     * Icosahedron (human complexity)
+   - Scale: 0.3–1.2 units, random distribution in view frustum
+   - Each rotates on unique X/Y/Z axis combination at 0.003–0.008 speed
+   - MeshStandardMaterial with emissive cyan/violet, wireframe = true for some
+   - On hover (raycast): scale up to 1.4x with spring, emissive intensity +0.5
+
+6. POST-PROCESSING (Three.js EffectComposer)
+   - UnrealBloomPass: strength 0.4, radius 0.8, threshold 0.6
+     * Creates glow halo on bright particles and geometry
+   - FilmPass: subtle grain (0.025) — premium, not retro
+   - ChromaticAberrationPass on scroll velocity: splits RGB channels ±2px
+     * When user scrolls fast → chromatic aberration spikes to ±6px then eases back
+   - VignettePass: subtle darkened edges (offset 0.5, darkness 0.8)
+
+════════════════════════════════════════
+CSS ANIMATION SYSTEM
+════════════════════════════════════════
+
+1. STAGGERED ENTRANCE (Intersection Observer triggered)
+   
+   Spring physics via CSS custom properties:
+   --spring: cubic-bezier(0.175, 0.885, 0.32, 1.275)
+   --smooth: cubic-bezier(0.22, 1, 0.36, 1)
+   
+   .reveal { 
+     opacity: 0; 
+     transform: translateY(60px) scale(0.94) rotateX(12deg);
+     filter: blur(8px);
+     transition: all 0.9s var(--smooth);
+     transform-origin: top center;
+   }
+   .reveal.visible { 
+     opacity: 1; transform: none; filter: blur(0);
+   }
+   
+   Stagger children: nth-child * 80ms delay
+   Direction variants: reveal-left (translateX(-80px) rotateY(-15deg))
+                       reveal-right (translateX(80px) rotateY(15deg))
+                       reveal-scale (scale(0.7) rotateZ(3deg))
+                       reveal-flip (perspective(1000px) rotateX(30deg))
+
+2. GLASSMORPHISM CARDS (Premium 2026 style)
+   
+   .glass-card {
+     background: linear-gradient(
+       135deg,
+       rgba(255, 255, 255, 0.04) 0%,
+       rgba(255, 255, 255, 0.01) 100%
+     );
+     backdrop-filter: blur(40px) saturate(180%) brightness(110%);
+     -webkit-backdrop-filter: blur(40px) saturate(180%);
+     border: 1px solid rgba(0, 245, 255, 0.12);
+     border-radius: 24px;
+     box-shadow:
+       0 0 0 1px rgba(0, 245, 255, 0.06) inset,
+       0 0 80px rgba(0, 245, 255, 0.04) inset,
+       0 40px 120px rgba(0, 0, 0, 0.7),
+       0 0 40px rgba(124, 58, 255, 0.06);
+     position: relative;
+     overflow: hidden;
+   }
+   
+   /* Chromatic top border */
+   .glass-card::before {
+     content: '';
+     position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+     background: linear-gradient(90deg, 
+       transparent, #00F5FF, #7C3AFF, #00FF9F, transparent
+     );
+     animation: borderShimmer 4s ease-in-out infinite;
+   }
+   
+   /* Real-time refraction simulation */
+   .glass-card::after {
+     content: '';
+     position: absolute; inset: 0;
+     background: radial-gradient(
+       circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+       rgba(0, 245, 255, 0.08) 0%,
+       transparent 60%
+     );
+     transition: opacity 0.3s;
+   }
+   
+   /* Update --mouse-x/y via JS mousemove on each card */
+
+3. MAGNETIC HOVER SYSTEM (All buttons + cards)
+   
+   JavaScript:
+   document.querySelectorAll('.magnetic').forEach(el => {
+     el.addEventListener('mousemove', (e) => {
+       const rect = el.getBoundingClientRect();
+       const cx = rect.left + rect.width / 2;
+       const cy = rect.top + rect.height / 2;
+       const dx = (e.clientX - cx) * 0.35;
+       const dy = (e.clientY - cy) * 0.35;
+       el.style.transform = `translate(${dx}px, ${dy}px) scale(1.04)`;
+     });
+     el.addEventListener('mouseleave', () => {
+       el.style.transform = '';
+       el.style.transition = 'transform 0.6s cubic-bezier(0.22,1,0.36,1)';
+     });
+   });
+
+4. 3D TILT CARDS (Risk cards, pricing cards)
+   
+   On mousemove inside card:
+   - rotateX: -(mouseY / halfH - 0.5) * 20deg
+   - rotateY: (mouseX / halfW - 0.5) * 20deg
+   - Glare overlay moves opposite to tilt direction
+   - translateZ(20px) on hover — lifts card toward user
+   - Specular highlight follows cursor: 
+     radial-gradient at (mouseX%, mouseY%) rgba(255,255,255,0.15)
+   
+   CSS: transform-style: preserve-3d; perspective: 1000px;
+   Children with .card-inner: transform: translateZ(30px) — pop-out depth
+
+5. SCROLL-DRIVEN ANIMATIONS
+   
+   Create ScrollTimeline or requestAnimationFrame scroll watcher:
+   
+   - Hero section: opacity fades from 1→0 as scroll 0→300px
+   - Stats counter: numbers count up when section enters view
+     (CountUp.js or custom RAF counter)
+   - Risk score ring: SVG stroke-dashoffset animates when calculator visible
+   - Background Three.js: particle speed increases from 0.003→0.008 at 50% scroll
+   - Ticker bar: speed increases on scroll velocity
+   - Section dividers: draw-on effect (SVG path stroke-dasharray animation)
+
+6. PAGE TRANSITION SYSTEM
+   
+   On navigation click:
+   1. Trigger CSS class 'page-exit': 
+      - scale(0.96) + opacity 0 + blur(16px) over 400ms
+   2. Page wipe: Full-screen div slides in (translateX -100% → 0) with gradient
+      - Gradient: linear-gradient(135deg, #03010A, #0A0A2F, violet tint)
+      - Wipe has particle burst effect (JS canvas, 200ms duration)
+   3. New page renders: scale(1.04) → scale(1) + opacity + blur: easing in
+   4. Elements stagger-reveal on new page
+
+7. CURSOR SYSTEM (Desktop only)
+   
+   Custom cursor with 3 layers:
+   - Layer 1 (innermost, 6px): Pure cyan dot, no lag
+   - Layer 2 (20px ring): Semi-transparent, 40ms lag (lerp 0.25)
+   - Layer 3 (60px aura): Blurred glow, 80ms lag (lerp 0.12), opacity 0.15
+   
+   State changes:
+   - Default: cyan dot + thin ring
+   - Hover link: layer1 → violet, layer2 expands to 40px, "CLICK" text appears
+   - Hover card: layers collapse inward, card shows tilt effect
+   - Hover button: magnetic pull activates, cursor hides (button is enough)
+   - Hover risk score: crosshair cursor with cyan lines
+   - On click: burst animation — 8 particles radiate outward from cursor
+
+8. HOLOGRAPHIC BADGE EFFECT
+   
+   .holo-badge {
+     background: linear-gradient(
+       135deg,
+       rgba(0, 245, 255, 0.1),
+       rgba(124, 58, 255, 0.1),
+       rgba(0, 255, 159, 0.1)
+     );
+     background-size: 200% 200%;
+     animation: holoShift 3s ease infinite;
+     border: 1px solid rgba(0, 245, 255, 0.3);
+     /* Rainbow reflection layer */
+     background-image: 
+       linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0)),
+       repeating-linear-gradient(
+         45deg,
+         rgba(255,0,0,0.03),
+         rgba(255,165,0,0.03),
+         rgba(0,245,255,0.03),
+         rgba(124,58,255,0.03)
+       );
+   }
+
+════════════════════════════════════════
+HUMANPROOF-SPECIFIC COMPONENTS
+════════════════════════════════════════
+
+RISK SCORE RING:
+- SVG circle with stroke-dasharray animation
+- Outer ring: rotating gradient arc (conic-gradient) — "threat scanner"
+- Inner ring: score fill, color shifts cyan→orange→red by score value
+- Center: Large number, Space Mono, glowing
+- Pulsing outer glow ring (animation: pulse 2s ease-in-out infinite)
+- 6 dimension bars below: each bar has its own color + animated fill
+- On score change: bars animate sequentially with 120ms stagger
+- Score number counts up using requestAnimationFrame (not CSS)
+- Background: subtle radial gradient expands outward as score reveals
+
+DISPLACEMENT TICKER (Top/Home):
+- Marquee with real "2026" headlines
+- Each item has a severity dot (red/orange/yellow) + icon
+- Speed increases on scroll down (scroll velocity detection)
+- Pause on hover with smooth deceleration
+
+LIVE RISK TRACKER CARD (Hero):
+- Job bars animate on load with 200ms stagger
+- Each bar has glow matching its risk level
+- Live dot pulses red (critical roles) or green (safe roles)
+- "Live 2026 Data" badge with scanning animation
+
+CALCULATOR FORM:
+- Each input field: neon-bordered with animated gradient on focus
+  (border spins a glowing gradient around the field perimeter)
+- Dropdown: custom-built, not native select — glass panel drops down
+  with backdrop blur and staggered list items
+- Calculate button: 
+  * Pre-click: gradient border animation running
+  * On click: particles burst from button center
+  * Loading: circular scanner animation (2 rings orbiting)
+  * Result: button morphs → "View Your Results ↓" with smooth width transition
+
+════════════════════════════════════════
+PERFORMANCE REQUIREMENTS
+════════════════════════════════════════
+
+- Three.js: Use WebGLRenderer with antialias: false on mobile for perf
+- Particle count: 5000 desktop, 1500 tablet, 500 mobile (detect via screen.width)
+- All CSS animations: will-change: transform, opacity (GPU layer promotion)
+- Backdrop-filter: disable on devices with < 4GB RAM if detectable
+- Prefer transform/opacity only — no layout-triggering properties in rAF
+- EffectComposer: disable FilmPass on mobile, reduce bloom quality
+- Use OffscreenCanvas for Three.js on supported browsers
+- Intersection Observer (not scroll listener) for all reveal animations
+- RequestAnimationFrame for any smooth number animations (never setInterval)
+- Lazy-initialize Three.js: start after DOMContentLoaded + 100ms delay
+- Target: 60fps desktop, 30fps mobile (acceptable), no jank on scroll
+
+════════════════════════════════════════
+FILE STRUCTURE
+════════════════════════════════════════
+
+humanproof.html    — markup + page structure
+humanproof.css     — all CSS variables, components, animations
+humanproof.js      — calculator data + logic + interactions
+humanproof-3d.js   — Three.js scene (separate file for lazy loading)
+
+Technology Stack:
+- Three.js r160 (CDN: cdnjs.cloudflare.com)
+- Three.js EffectComposer + UnrealBloomPass (from three/examples)
+- Vanilla JS (no frameworks — pure performance)
+- CSS custom properties for all theming
+- No jQuery, no Bootstrap, no heavy dependencies
+
+The result must be: jaw-dropping on first load, smooth on all interactions,
+and reinforce HumanProof's core message — humans who prepare are unstoppable.
+Every animation should feel like it has meaning, not just decoration.
+The risk calculator should feel like operating a real AI threat assessment
+system — something from a near-future government intelligence interface.
