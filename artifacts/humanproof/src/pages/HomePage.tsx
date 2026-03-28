@@ -77,32 +77,32 @@ export default function HomePage({ onNavigate }: HomePageProps) {
           <p className="section-desc reveal">Our formula weighs five independently validated dimensions — not just task automation, but augmentation potential, experience shields, and country-specific risk.</p>
         </div>
         <div className="grid-3">
-          <div className="card tilt reveal">
+          <div className="card glass-card tilt reveal">
             <div className="card-icon red">⚡</div>
             <h3>D1 · Task Automatability (30%)</h3>
             <p>What % of role-specific tasks GPT-4o, Gemini 2.0, Claude 3.5 and Copilot automate TODAY — not in theory, based on real enterprise deployment data Q1 2026.</p>
           </div>
-          <div className="card tilt reveal">
+          <div className="card glass-card tilt reveal">
             <div className="card-icon violet">🛠️</div>
             <h3>D2 · AI Tool Maturity (20%)</h3>
             <p>How production-ready and reliable are the best AI tools available for your specific role? Based on Anthropic, OpenAI and Google deployment reports Q1 2026.</p>
           </div>
-          <div className="card tilt reveal">
+          <div className="card glass-card tilt reveal">
             <div className="card-icon emerald">🔄</div>
             <h3>D3 · Augmentation Flip (22%)</h3>
             <p>Inverted score: the more AI amplifies a skilled human, the lower the displacement risk. AI makes you 5x more productive? You're upgraded, not replaced.</p>
           </div>
-          <div className="card tilt reveal">
+          <div className="card glass-card tilt reveal">
             <div className="card-icon cyan">🛡️</div>
             <h3>D4 · Experience Shield (18%)</h3>
             <p>Role-specific seniority protection. A surgeon's experience is nearly irreplaceable at 92% sensitivity — a BPO agent's experience is nearly irrelevant at 4%.</p>
           </div>
-          <div className="card tilt reveal">
+          <div className="card glass-card tilt reveal">
             <div className="card-icon violet">🌍</div>
             <h3>D5 · Country Context (10%)</h3>
             <p>AI adoption rate combined with social safety net strength and labour market resilience. Singapore scores very differently from Bangladesh — both matter.</p>
           </div>
-          <div className="card tilt reveal">
+          <div className="card glass-card tilt reveal">
             <div className="card-icon cyan">📊</div>
             <h3>Confidence Bands</h3>
             <p>Every score shows a confidence band: ±3% for roles with deep deployment data, ±7% for partial data, ±12% for indicative. Honesty about uncertainty matters.</p>
@@ -118,7 +118,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
             <p className="section-desc reveal">These aren't projections — they're deployment realities as of Q1 2026.</p>
           </div>
           <div className="grid-2">
-            <div className="card reveal">
+            <div className="card glass-card reveal">
               <table className="comparison-table">
                 <thead>
                   <tr>
@@ -136,7 +136,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                 </tbody>
               </table>
             </div>
-            <div className="card reveal">
+            <div className="card glass-card reveal">
               <table className="comparison-table">
                 <thead>
                   <tr>
@@ -165,17 +165,17 @@ export default function HomePage({ onNavigate }: HomePageProps) {
           <p className="section-desc reveal">We cite sources. We show confidence bands. We update quarterly. We don't predict doom — we deliver actionable intelligence.</p>
         </div>
         <div className="grid-3">
-          <div className="card reveal">
+          <div className="card glass-card tilt reveal">
             <div className="card-icon emerald">📚</div>
             <h3>Source-Verified Data</h3>
             <p>Every score is peer-reviewed against published occupational task analyses from McKinsey, WEF, OECD, Goldman Sachs, Stanford HAI, MIT, and BCG.</p>
           </div>
-          <div className="card reveal">
+          <div className="card glass-card tilt reveal">
             <div className="card-icon cyan">🔄</div>
             <h3>Quarterly Updates</h3>
             <p>This isn't a set-and-forget model. We update data every quarter as new AI capabilities and enterprise deployment reports land. Current data: Q1 2026.</p>
           </div>
-          <div className="card reveal">
+          <div className="card glass-card tilt reveal">
             <div className="card-icon violet">🎯</div>
             <h3>Actionable Intelligence</h3>
             <p>Not just a score — we tell you the exact tasks being automated, the skills that still protect you, and concrete career transition paths to AI-resistant roles.</p>

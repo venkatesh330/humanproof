@@ -222,7 +222,7 @@ function useCursor() {
 }
 
 /* ── Magnetic Spring-Pull — targets all primary buttons + .magnetic ── */
-const MAGNETIC_SELECTOR = '.magnetic, .btn-primary, .btn-teal, .calc-btn, .nav-cta, .pricing-btn.primary, .footer-email-btn';
+const MAGNETIC_SELECTOR = '.magnetic, .btn-primary, .btn-teal, .calc-btn, .nav-cta, .pricing-btn, .footer-email-btn, .card, .glass-card, .pricing-card, .resource-card';
 
 function useMagnetic() {
   useEffect(() => {
