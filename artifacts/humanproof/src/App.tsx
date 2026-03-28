@@ -231,25 +231,39 @@ const MAGNETIC_SELECTOR = '.magnetic, .btn-primary, .btn-teal, .calc-btn, .nav-c
 
 function useMagnetic() {
   useEffect(() => {
+    let mx = -9999, my = -9999;
+    let rafId = 0;
+    // Cache element list — refresh every 2s to handle route changes
+    let elements: HTMLElement[] = [];
+    let cacheTs = 0;
+
+    const getElements = () => {
+      const now = Date.now();
+      if (now - cacheTs > 2000) {
+        elements = Array.from(document.querySelectorAll<HTMLElement>(MAGNETIC_SELECTOR));
+        cacheTs = now;
+      }
+      return elements;
+    };
+
     const resetAll = () => {
-      document.querySelectorAll<HTMLElement>(MAGNETIC_SELECTOR).forEach(el => {
+      getElements().forEach(el => {
         el.style.setProperty('--mag-x', '0px');
         el.style.setProperty('--mag-y', '0px');
       });
     };
 
-    const onMove = (e: MouseEvent) => {
-      document.querySelectorAll<HTMLElement>(MAGNETIC_SELECTOR).forEach(el => {
+    const flush = () => {
+      rafId = 0;
+      getElements().forEach(el => {
         const r = el.getBoundingClientRect();
         const cx = r.left + r.width / 2;
         const cy = r.top + r.height / 2;
-        const dx = e.clientX - cx;
-        const dy = e.clientY - cy;
+        const dx = mx - cx;
+        const dy = my - cy;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const radius = 80;
-        if (dist < radius) {
-          const force = (1 - dist / radius) * 0.32;
-          // Set CSS vars — composed with tilt vars in CSS transform
+        if (dist < 80) {
+          const force = (1 - dist / 80) * 0.32;
           el.style.setProperty('--mag-x', `${dx * force}px`);
           el.style.setProperty('--mag-y', `${dy * force}px`);
         } else {
@@ -259,30 +273,47 @@ function useMagnetic() {
       });
     };
 
-    document.addEventListener('mousemove', onMove);
-    // Reset all elements when pointer exits the browser window
+    const onMove = (e: MouseEvent) => {
+      mx = e.clientX; my = e.clientY;
+      if (!rafId) rafId = requestAnimationFrame(flush);
+    };
+
+    document.addEventListener('mousemove', onMove, { passive: true });
     document.addEventListener('mouseleave', resetAll);
     window.addEventListener('blur', resetAll);
     return () => {
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseleave', resetAll);
       window.removeEventListener('blur', resetAll);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
 }
 
-/* ── Glass Card Refraction (per-card mouse position CSS vars) ── */
+/* ── Glass Card Refraction (per-card mouse position CSS vars, RAF-batched) ── */
 function useGlassRefraction() {
   useEffect(() => {
-    const onMove = (e: MouseEvent) => {
+    let mx = 0, my = 0, rafId = 0;
+
+    const flush = () => {
+      rafId = 0;
       document.querySelectorAll<HTMLElement>('.glass-card').forEach(el => {
         const r = el.getBoundingClientRect();
-        el.style.setProperty('--mx', `${e.clientX - r.left}px`);
-        el.style.setProperty('--my', `${e.clientY - r.top}px`);
+        el.style.setProperty('--mx', `${mx - r.left}px`);
+        el.style.setProperty('--my', `${my - r.top}px`);
       });
     };
-    document.addEventListener('mousemove', onMove);
-    return () => document.removeEventListener('mousemove', onMove);
+
+    const onMove = (e: MouseEvent) => {
+      mx = e.clientX; my = e.clientY;
+      if (!rafId) rafId = requestAnimationFrame(flush);
+    };
+
+    document.addEventListener('mousemove', onMove, { passive: true });
+    return () => {
+      document.removeEventListener('mousemove', onMove);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 }
 

@@ -12,11 +12,11 @@ export default function HomePage({ onNavigate }: HomePageProps) {
           <div className="orb orb-3" />
         </div>
         <div className="hero-content">
-          <div className="hero-badge reveal">
+          <div className="hero-badge holo-badge reveal">
             <span className="hero-badge-dot" />
             AI Displacement Index · Q1 2026
           </div>
-          <h1 className="hero-title reveal">
+          <h1 className="hero-title glow-heading reveal">
             Is Your Career<br />
             <span className="cyan">AI-Resistant</span>{' '}
             <span className="emerald">Enough?</span>
