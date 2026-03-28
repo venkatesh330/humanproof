@@ -5,229 +5,9 @@ import ToolsPage from './pages/ToolsPage';
 import ProductsPage from './pages/ProductsPage';
 import PricingPage from './pages/PricingPage';
 import { HumanProofProvider } from './context/HumanProofContext';
+import ThreeBackground from './components/ThreeBackground';
 
 type Page = 'home' | 'calculator' | 'products' | 'pricing';
-
-function useParticleBackground(canvasId: string) {
-  useEffect(() => {
-    const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d')!;
-    let W = canvas.width = window.innerWidth;
-    let H = canvas.height = window.innerHeight;
-    let animId: number;
-    let mx = 0, my = 0, mvx = 0, mvy = 0, pmx = 0, pmy = 0;
-
-    const resize = () => {
-      W = canvas.width = window.innerWidth;
-      H = canvas.height = window.innerHeight;
-    };
-    window.addEventListener('resize', resize);
-
-    const onMove = (e: MouseEvent) => {
-      mvx = (e.clientX - pmx) * 0.3;
-      mvy = (e.clientY - pmy) * 0.3;
-      pmx = mx = e.clientX;
-      pmy = my = e.clientY;
-    };
-    document.addEventListener('mousemove', onMove);
-
-    class BP {
-      x = Math.random() * W;
-      y = Math.random() * H;
-      vx = (Math.random() - 0.5) * 0.4;
-      vy = (Math.random() - 0.5) * 0.4;
-      sz = Math.random() * 1.5 + 0.5;
-      life = 0;
-      maxLife = Math.random() * 400 + 200;
-      type = Math.floor(Math.random() * 3);
-      color = ['0,245,255', '0,255,159', '124,58,255'][this.type];
-      shape = Math.floor(Math.random() * 3);
-
-      reset() {
-        this.x = Math.random() * W;
-        this.y = Math.random() * H;
-        this.vx = (Math.random() - 0.5) * 0.4;
-        this.vy = (Math.random() - 0.5) * 0.4;
-        this.sz = Math.random() * 1.5 + 0.5;
-        this.life = 0;
-        this.maxLife = Math.random() * 400 + 200;
-        this.type = Math.floor(Math.random() * 3);
-        this.color = ['0,245,255', '0,255,159', '124,58,255'][this.type];
-        this.shape = Math.floor(Math.random() * 3);
-      }
-
-      update() {
-        const dx = this.x - mx, dy = this.y - my;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < 200 && d > 0) {
-          const f = (200 - d) / 200;
-          this.vx += (dx / d) * f * 0.06;
-          this.vy += (dy / d) * f * 0.06;
-        }
-        this.vx += mvx * 0.004;
-        this.vy += mvy * 0.004;
-        this.vx *= 0.98;
-        this.vy *= 0.98;
-        this.x += this.vx;
-        this.y += this.vy;
-        this.life++;
-        if (this.life > this.maxLife || this.x < -20 || this.x > W + 20 || this.y < -20 || this.y > H + 20) {
-          this.reset();
-        }
-      }
-
-      draw() {
-        const a = Math.sin((this.life / this.maxLife) * Math.PI) * 0.45;
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.fillStyle = `rgba(${this.color},${a})`;
-        ctx.strokeStyle = `rgba(${this.color},${a * 0.8})`;
-        ctx.lineWidth = 0.5;
-        if (this.shape === 0) {
-          ctx.beginPath();
-          ctx.arc(0, 0, this.sz, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (this.shape === 1) {
-          ctx.strokeRect(-this.sz, -this.sz, this.sz * 2, this.sz * 2);
-        } else {
-          ctx.beginPath();
-          ctx.moveTo(0, -this.sz * 1.5);
-          ctx.lineTo(this.sz, this.sz);
-          ctx.lineTo(-this.sz, this.sz);
-          ctx.closePath();
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-    }
-
-    const bps = Array.from({ length: 140 }, () => new BP());
-
-    const drawConn = () => {
-      for (let i = 0; i < bps.length; i++) {
-        for (let j = i + 1; j < bps.length; j++) {
-          const dx = bps[i].x - bps[j].x, dy = bps[i].y - bps[j].y;
-          const d = Math.sqrt(dx * dx + dy * dy);
-          if (d < 110) {
-            ctx.strokeStyle = `rgba(0,245,255,${(1 - d / 110) * 0.15})`;
-            ctx.lineWidth = 0.5;
-            ctx.beginPath();
-            ctx.moveTo(bps[i].x, bps[i].y);
-            ctx.lineTo(bps[j].x, bps[j].y);
-            ctx.stroke();
-          }
-        }
-      }
-    };
-
-    const animate = () => {
-      ctx.clearRect(0, 0, W, H);
-      drawConn();
-      bps.forEach(p => { p.update(); p.draw(); });
-      mvx *= 0.95;
-      mvy *= 0.95;
-      animId = requestAnimationFrame(animate);
-    };
-    animate();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', resize);
-      document.removeEventListener('mousemove', onMove);
-    };
-  }, [canvasId]);
-}
-
-function useCursorTrail(canvasId: string) {
-  useEffect(() => {
-    if (!window.matchMedia('(pointer:fine)').matches) return;
-    const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d')!;
-    let animId: number;
-
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    const pts: { x: number; y: number; t: number }[] = [];
-    let shapes: any[] = [];
-
-    class WS {
-      x: number; y: number;
-      t = Math.floor(Math.random() * 3);
-      sz = 14 + Math.random() * 20;
-      r = Math.random() * Math.PI * 2;
-      rv = (Math.random() - 0.5) * 0.04;
-      life = 0;
-      maxLife = 60 + Math.random() * 40;
-      color = Math.random() > 0.5 ? '0,245,255' : '0,255,159';
-      vy = -0.4 - Math.random() * 0.3;
-      constructor(x: number, y: number) { this.x = x; this.y = y; }
-      update() { this.r += this.rv; this.y += this.vy; this.life++; }
-      draw() {
-        const a = (1 - this.life / this.maxLife) * 0.65;
-        ctx.save();
-        ctx.translate(this.x, this.y);
-        ctx.rotate(this.r);
-        ctx.strokeStyle = `rgba(${this.color},${a})`;
-        ctx.lineWidth = 0.8;
-        const s = this.sz;
-        if (this.t === 0) {
-          ctx.beginPath(); ctx.rect(-s / 2, -s / 2, s, s); ctx.stroke();
-          ctx.beginPath(); ctx.rect(-s / 2 + 5, -s / 2 - 5, s, s); ctx.stroke();
-        } else if (this.t === 1) {
-          ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.866, s * 0.5); ctx.lineTo(-s * 0.866, s * 0.5); ctx.closePath(); ctx.stroke();
-        } else {
-          ctx.beginPath();
-          for (let i = 0; i < 6; i++) {
-            const a2 = (i / 6) * Math.PI * 2;
-            i === 0 ? ctx.moveTo(Math.cos(a2) * s * 0.7, Math.sin(a2) * s * 0.7) : ctx.lineTo(Math.cos(a2) * s * 0.7, Math.sin(a2) * s * 0.7);
-          }
-          ctx.closePath(); ctx.stroke();
-        }
-        ctx.restore();
-      }
-      dead() { return this.life >= this.maxLife; }
-    }
-
-    const onMove = (e: MouseEvent) => {
-      pts.push({ x: e.clientX, y: e.clientY, t: Date.now() });
-      if (pts.length > 60) pts.shift();
-      if (Math.random() < 0.04) shapes.push(new WS(e.clientX, e.clientY));
-    };
-    document.addEventListener('mousemove', onMove);
-
-    const animate = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const now = Date.now();
-      shapes = shapes.filter(s => { s.update(); s.draw(); return !s.dead(); });
-      if (pts.length > 1) {
-        for (let i = 1; i < pts.length; i++) {
-          const a = Math.max(0, 1 - (now - pts[i].t) / 400) * 0.5;
-          ctx.strokeStyle = `rgba(0,245,255,${a})`;
-          ctx.lineWidth = 1.5 * (i / pts.length);
-          ctx.beginPath();
-          ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
-          ctx.lineTo(pts[i].x, pts[i].y);
-          ctx.stroke();
-        }
-      }
-      animId = requestAnimationFrame(animate);
-    };
-    animate();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', resize);
-      document.removeEventListener('mousemove', onMove);
-    };
-  }, [canvasId]);
-}
 
 function useScrollReveal() {
   useEffect(() => {
@@ -335,8 +115,6 @@ export default function App() {
   const [subMsgShow, setSubMsgShow] = useState(false);
   const wipeRef = useRef<HTMLDivElement>(null);
 
-  useParticleBackground('bg-canvas');
-  useCursorTrail('trail-canvas');
   useScrollReveal();
   useTilt();
   useScrollNav();
@@ -381,8 +159,7 @@ export default function App() {
 
   return (
     <HumanProofProvider>
-      <canvas id="bg-canvas" />
-      <canvas id="trail-canvas" />
+      <ThreeBackground />
       <div id="page-wipe" ref={wipeRef} />
 
       <nav className="navbar" id="navbar">
