@@ -1,4 +1,4 @@
-import { createContext, useContext, useReducer, ReactNode } from 'react';
+import { createContext, useContext, useReducer, useEffect, ReactNode } from 'react';
 import { saveScore } from '../utils/scoreStorage';
 
 interface SkillEntry {
@@ -9,7 +9,6 @@ interface SkillEntry {
   trend: string;
 }
 
-// 9A: Added roadmapStarted, skillIntents, quizAnswers fields
 interface HumanProofState {
   jobRiskScore: number | null;
   jobTitle: string | null;
@@ -63,6 +62,53 @@ const defaultState: HumanProofState = {
   quizAnswers: {},
 };
 
+const STATE_STORAGE_KEY = 'hp_context_state';
+
+function loadPersistedState(): Partial<HumanProofState> {
+  try {
+    const raw = localStorage.getItem(STATE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return {
+      jobRiskScore: parsed.jobRiskScore ?? null,
+      jobTitle: parsed.jobTitle ?? null,
+      jobId: parsed.jobId ?? null,
+      skillRiskScore: parsed.skillRiskScore ?? null,
+      skillBreakdown: Array.isArray(parsed.skillBreakdown) ? parsed.skillBreakdown : [],
+      selectedSkills: Array.isArray(parsed.selectedSkills) ? parsed.selectedSkills : [],
+      humanScore: parsed.humanScore ?? null,
+      humanDimensions: parsed.humanDimensions && typeof parsed.humanDimensions === 'object' ? parsed.humanDimensions : {},
+      userName: parsed.userName ?? null,
+      industry: parsed.industry ?? null,
+      lastUpdated: parsed.lastUpdated ?? null,
+      assessmentTimestamp: parsed.assessmentTimestamp ?? null,
+    };
+  } catch {
+    return {};
+  }
+}
+
+function saveToStorage(state: HumanProofState) {
+  try {
+    localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify({
+      jobRiskScore: state.jobRiskScore,
+      jobTitle: state.jobTitle,
+      jobId: state.jobId,
+      skillRiskScore: state.skillRiskScore,
+      skillBreakdown: state.skillBreakdown,
+      selectedSkills: state.selectedSkills,
+      humanScore: state.humanScore,
+      humanDimensions: state.humanDimensions,
+      userName: state.userName,
+      industry: state.industry,
+      lastUpdated: state.lastUpdated,
+      assessmentTimestamp: state.assessmentTimestamp,
+    }));
+  } catch (err) {
+    console.warn('[HumanProof] Failed to persist state to localStorage:', err);
+  }
+}
+
 function reducer(state: HumanProofState, action: Action): HumanProofState {
   switch (action.type) {
     case 'SET_JOB_RISK':
@@ -111,7 +157,6 @@ function reducer(state: HumanProofState, action: Action): HumanProofState {
   }
 }
 
-// 9C — cross-tab dependency warnings: returns missing upstream data for a given tab
 export function getMissingDependencies(state: HumanProofState, tab: string): string[] {
   const missing: string[] = [];
   if (tab === 'roadmap') {
@@ -145,7 +190,16 @@ interface HumanProofContextValue {
 const HumanProofContext = createContext<HumanProofContextValue | null>(null);
 
 export function HumanProofProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, defaultState);
+  const [state, dispatch] = useReducer(reducer, { ...defaultState, ...loadPersistedState() });
+
+  useEffect(() => {
+    saveToStorage(state);
+  }, [
+    state.jobRiskScore, state.skillRiskScore, state.humanScore,
+    state.userName, state.skillBreakdown, state.humanDimensions,
+    state.industry, state.jobTitle, state.jobId, state.lastUpdated,
+  ]);
+
   return (
     <HumanProofContext.Provider value={{ state, dispatch }}>
       {children}

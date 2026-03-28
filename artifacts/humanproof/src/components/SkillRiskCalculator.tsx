@@ -31,9 +31,20 @@ const TECH_KEYWORDS = [
   'index', 'extract', 'process', 'entry', 'log', 'monitor', 'schedule',
 ];
 
+// Deterministic hash from skill name — prevents score flickering on re-render
+function simpleHash(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash) + str.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
 // Section 2.2 — Improved custom skill scoring with three-layer approach
 function scoreCustomSkill(skillName: string, industry?: string | null): number {
   const name = skillName.toLowerCase();
+  const hash = simpleHash(name);  // deterministic — never changes for same input
 
   // Layer 1: Protective skills that contain tech-sounding keywords but are NOT automatable
   const PROTECTIVE_DESPITE_TECH = [
@@ -44,7 +55,7 @@ function scoreCustomSkill(skillName: string, industry?: string | null): number {
     'responsible technology', 'algorithmic fairness',
   ];
   if (PROTECTIVE_DESPITE_TECH.some(p => name.includes(p))) {
-    return Math.round(8 + Math.random() * 7);
+    return 8 + (hash % 8);  // deterministic 8–15
   }
 
   // Layer 2: Skills that sound human but are actually highly automatable
@@ -56,7 +67,7 @@ function scoreCustomSkill(skillName: string, industry?: string | null): number {
     'basic translation', 'content moderation', 'cv screening', 'resume screening',
   ];
   if (AUTOMATABLE_DESPITE_HUMAN_SOUND.some(p => name.includes(p))) {
-    return Math.round(82 + Math.random() * 10);
+    return 82 + (hash % 11);  // deterministic 82–92
   }
 
   // Layer 3: Keyword-based scoring with improved weights
@@ -184,7 +195,7 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
     if (!customSkill.trim() || selectedSkills.length >= MAX_SKILLS) return;
     const riskScore = scoreCustomSkill(customSkill, state.industry);
     const newSkill: WeightedSkill = {
-      id: Date.now(),
+      id: Date.now() + (Math.random() * 999 | 0),  // extra entropy to avoid ms-collision
       name: customSkill.trim(),
       category: 'Custom',
       riskScore,

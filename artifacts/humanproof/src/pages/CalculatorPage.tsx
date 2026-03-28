@@ -11,6 +11,7 @@ import {
   getAutomationExp,
 } from '../data/riskEngine';
 import { DANGER_SKILLS, SAFE_SKILLS, TRANSITION_RECS } from '../data/skillsData';
+import { useHumanProof } from '../context/HumanProofContext';
 
 function highlight(text: string, query: string): React.ReactNode {
   if (!query) return text;
@@ -306,6 +307,7 @@ function ResultPanel({ data }: { data: ResultData }) {
 }
 
 export default function CalculatorPage() {
+  const { dispatch } = useHumanProof();
   const [industryKey, setIndustryKey] = useState('');
   const [industryLabel, setIndustryLabel] = useState('');
   const [workTypeKey, setWorkTypeKey] = useState('');
@@ -334,6 +336,9 @@ export default function CalculatorPage() {
     setTimeout(() => {
       const { score, d1, d2, d3, d4, d5, augVal } = calculateScore(industryKey, workTypeKey, exp, countryKey, workTypeLabel);
       setResult({ score, d1, d2, d3, d4, d5, augVal, industryKey, workTypeKey, workTypeLabel, exp, countryKey, countryLabel });
+      // Save result to global context so other tools (Roadmap, Drift Tracker, etc.) can use it
+      dispatch({ type: 'SET_JOB_RISK', score, title: workTypeLabel, industry: industryKey });
+      dispatch({ type: 'SET_JOB_ID', payload: workTypeKey });
       setLoading(false);
       setTimeout(() => {
         resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });

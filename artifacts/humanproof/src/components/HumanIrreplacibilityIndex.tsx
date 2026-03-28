@@ -221,7 +221,6 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
     const dimScores: Record<Dimension, number[]> = { empathic: [], moral: [], creative: [], physical: [], social: [], contextual: [] };
     quizQuestions.forEach(q => {
       const rawScore = finalAnswers[q.id] ?? 1;
-      // Section 3.1 — Apply reverse scoring for reverse_scored questions
       const score = q.reverse_scored ? (6 - rawScore) : rawScore;
       dimScores[q.dimension].push(score);
     });
@@ -229,17 +228,26 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
     const jobKey = deriveJobKey(state.jobTitle, state.jobId);
     const weights = JOB_DIM_WEIGHTS[jobKey] || JOB_DIM_WEIGHTS.default;
 
+    // Compute raw dimension scores (honest reflection of answers, unaffected by job weights)
+    // These are stored in dimensions{} and displayed in the radar chart as-is.
+    // The final humanScore is a WEIGHTED AVERAGE that emphasises role-relevant dimensions,
+    // rather than inflating individual dimension values multiplicatively.
     const dimensions: Record<string, number> = {};
+    let weightedSum = 0;
+    let totalWeight = 0;
     (Object.keys(dimScores) as Dimension[]).forEach(dim => {
       const scores = dimScores[dim];
       const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
       // (rawAnswer - 1) × 25 maps 1→0, 2→25, 3→50, 4→75, 5→100
-      const raw = (avg - 1) * 25;
-      const weighted = raw * (weights[dim] || 1.0);
-      dimensions[dim] = Math.min(100, Math.max(0, Math.round(weighted)));
+      const raw = Math.min(100, Math.max(0, Math.round((avg - 1) * 25)));
+      dimensions[dim] = raw;
+      const w = weights[dim] || 1.0;
+      weightedSum += raw * w;
+      totalWeight += w;
     });
 
-    const humanScore = Math.round(Object.values(dimensions).reduce((a, b) => a + b, 0) / Object.values(dimensions).length);
+    // Use the weighted average (emphasises dimensions most protective for this role)
+    const humanScore = Math.min(100, Math.max(0, Math.round(weightedSum / totalWeight)));
     dispatch({ type: 'SET_HUMAN_SCORE', score: humanScore, dimensions });
     setCompleted(true);
   };
@@ -407,8 +415,9 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
         {question.options.map((opt, i) => (
           <button
             key={i}
+            role="radio"
             onClick={() => handleSelect(opt.score)}
-            aria-pressed={selected === opt.score}
+            aria-checked={selected === opt.score}
             onKeyDown={e => {
               if (e.key === String.fromCharCode(65 + i) || e.key === String.fromCharCode(97 + i)) {
                 handleSelect(opt.score);

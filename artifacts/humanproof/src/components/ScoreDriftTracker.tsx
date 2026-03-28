@@ -118,23 +118,7 @@ export default function ScoreDriftTracker() {
         </p>
       </div>
 
-      {/* Section 8.2 — 90-day staleness warning */}
-      {isStale && (
-        <div style={{
-          padding: '12px 18px', background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.3)',
-          borderRadius: 10, marginBottom: 24, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-        }}>
-          <span style={{ fontSize: '1rem' }}>⏰</span>
-          <div style={{ color: '#FCD34D', fontSize: '0.875rem', flex: 1 }}>
-            Your last assessment was <strong>{daysSinceLastScore} days ago</strong>. AI capabilities have likely shifted — retake your assessments for an accurate 2026 picture.
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a href="#job-risk" style={{ background: 'none', border: '1px solid rgba(251,191,36,0.5)', color: '#FCD34D', borderRadius: 6, padding: '4px 12px', fontFamily: 'var(--mono)', fontSize: '0.72rem', cursor: 'pointer', textDecoration: 'none', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Retake Job Risk →
-            </a>
-          </div>
-        </div>
-      )}
+      {/* Staleness warning is shown in ToolsPage — suppressed here to avoid duplicate */}
 
       {drift && (
         <div style={{ background: Math.abs(drift.change) > DRIFT_THRESHOLD.default ? 'rgba(255,71,87,0.06)' : 'rgba(255,255,255,0.03)', border: `1px solid ${Math.abs(drift.change) > DRIFT_THRESHOLD.default ? 'rgba(255,71,87,0.3)' : 'var(--border)'}`, borderRadius: 12, padding: 20, marginBottom: 24 }}>
