@@ -385,6 +385,12 @@ function fireWipeBurst() {
   requestAnimationFrame(render);
 }
 
+const ANIM_MODE_KEY = 'hp_animation_mode';
+
+function loadAnimMode(): boolean {
+  try { return localStorage.getItem(ANIM_MODE_KEY) === 'true'; } catch { return false; }
+}
+
 export default function App() {
   const [currentPage, setCurrentPage] = useState<Page>('home');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -392,7 +398,16 @@ export default function App() {
   const [subMsg, setSubMsg] = useState('');
   const [subMsgColor, setSubMsgColor] = useState('var(--emerald)');
   const [subMsgShow, setSubMsgShow] = useState(false);
+  const [animationMode, setAnimationMode] = useState<boolean>(loadAnimMode);
   const wipeRef = useRef<HTMLDivElement>(null);
+
+  const toggleAnimationMode = useCallback(() => {
+    setAnimationMode(prev => {
+      const next = !prev;
+      try { localStorage.setItem(ANIM_MODE_KEY, String(next)); } catch {}
+      return next;
+    });
+  }, []);
 
   useScrollReveal();
   useTilt();
@@ -448,10 +463,10 @@ export default function App() {
       <div id="cursor-ring" />
       <div id="cursor-dot" />
 
-      <ThreeBackground />
+      {animationMode && <ThreeBackground />}
       <div id="page-wipe" ref={wipeRef} />
 
-      <nav className="navbar" id="navbar">
+      <nav className={`navbar${animationMode ? ' anim-mode' : ''}`} id="navbar">
         <div className="nav-logo" onClick={() => navigate('home')}>
           Human<span>Proof</span>
         </div>
@@ -468,6 +483,15 @@ export default function App() {
             </li>
           ))}
         </ul>
+        <button
+          className={`anim-toggle magnetic${animationMode ? ' anim-toggle--on' : ''}`}
+          onClick={toggleAnimationMode}
+          aria-label={animationMode ? 'Disable visual mode' : 'Enable visual mode'}
+          title={animationMode ? 'Visual Mode: On' : 'Visual Mode: Off'}
+        >
+          <span className="anim-toggle-icon">{animationMode ? '✦' : '✧'}</span>
+          <span className="anim-toggle-label">{animationMode ? 'Night View' : 'Night View'}</span>
+        </button>
         <button className="nav-cta holo-badge magnetic" onClick={() => navigate('calculator')}>
           Check My Risk
         </button>
