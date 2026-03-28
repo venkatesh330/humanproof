@@ -417,7 +417,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
             <h3>D1 · Task Automatability (30%)</h3>
             <p>What % of role-specific tasks GPT-4o, Gemini 2.0, Claude 3.5 and Copilot automate TODAY — not in theory, based on real enterprise deployment data Q1 2026.</p>
           </div>
-          <div className="card glass-card tilt reveal">
+          <div className="card glass-card tilt magnetic reveal-right">
             <div className="card-icon violet">🛠️</div>
             <h3>D2 · AI Tool Maturity (20%)</h3>
             <p>How production-ready and reliable are the best AI tools available for your specific role? Based on Anthropic, OpenAI and Google deployment reports Q1 2026.</p>
