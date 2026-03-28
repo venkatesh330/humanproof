@@ -25,22 +25,58 @@ function DisplacementTicker() {
     const track = trackRef.current;
     if (!track) return;
 
-    let paused = false;
-    const onEnter = () => { paused = true; track.style.animationPlayState = 'paused'; };
-    const onLeave = () => { paused = false; track.style.animationPlayState = 'running'; };
+    let hovering = false;
+    let deccelRaf = 0;
+    const BASE_DURATION = 28;
+    const MIN_DURATION = 6;
+
+    const smoothTo = (targetDur: number) => {
+      cancelAnimationFrame(deccelRaf);
+      const current = parseFloat(track.style.animationDuration) || BASE_DURATION;
+      const diff = targetDur - current;
+      let frame = 0;
+      const totalFrames = 30;
+      const step = () => {
+        frame++;
+        const t = frame / totalFrames;
+        const ease = 1 - Math.pow(1 - t, 2);
+        const next = current + diff * ease;
+        track.style.animationDuration = `${next.toFixed(2)}s`;
+        if (frame < totalFrames) {
+          deccelRaf = requestAnimationFrame(step);
+        } else {
+          track.style.animationDuration = `${targetDur}s`;
+          if (targetDur >= 800) {
+            track.style.animationPlayState = 'paused';
+          }
+        }
+      };
+      deccelRaf = requestAnimationFrame(step);
+    };
+
+    const onEnter = () => {
+      hovering = true;
+      smoothTo(800);
+    };
+    const onLeave = () => {
+      hovering = false;
+      track.style.animationPlayState = 'running';
+      smoothTo(BASE_DURATION);
+    };
 
     track.addEventListener('mouseenter', onEnter);
     track.addEventListener('mouseleave', onLeave);
 
     const onScroll = () => {
-      if (paused) return;
+      if (hovering) return;
       const vel = (window as Window & { __scrollVelocity?: number }).__scrollVelocity ?? 0;
-      const base = 28;
-      const accel = Math.max(base - vel * 0.5, 6);
-      track.style.animationDuration = `${accel}s`;
+      const target = Math.max(BASE_DURATION - vel * 0.5, MIN_DURATION);
+      track.style.animationDuration = `${target.toFixed(2)}s`;
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+
     return () => {
+      cancelAnimationFrame(deccelRaf);
       track.removeEventListener('mouseenter', onEnter);
       track.removeEventListener('mouseleave', onLeave);
       window.removeEventListener('scroll', onScroll);
@@ -67,12 +103,16 @@ function DisplacementTicker() {
 
 /* ── Live Risk Tracker Card ── */
 const RISK_BARS = [
-  { role: 'Data Entry Clerk',  score: 97, color: 'var(--red)',     label: 'Critical' },
-  { role: 'SEO Content Writer',score: 94, color: 'var(--red)',     label: 'Critical' },
-  { role: 'Graphic Designer',  score: 72, color: 'var(--orange)',  label: 'High' },
-  { role: 'UX Researcher',     score: 28, color: 'var(--cyan)',    label: 'Low' },
-  { role: 'Crisis Therapist',  score: 10, color: 'var(--emerald)', label: 'Safe' },
+  { role: 'Data Entry Clerk',  score: 97, color: 'var(--red)',     label: 'Critical', state: 'critical' },
+  { role: 'SEO Content Writer',score: 94, color: 'var(--red)',     label: 'Critical', state: 'critical' },
+  { role: 'Graphic Designer',  score: 72, color: 'var(--orange)',  label: 'High',     state: 'high'     },
+  { role: 'UX Researcher',     score: 28, color: 'var(--cyan)',    label: 'Low',      state: 'low'      },
+  { role: 'Crisis Therapist',  score: 10, color: 'var(--emerald)', label: 'Safe',     state: 'safe'     },
 ];
+
+/* Average score decides badge dot color */
+const AVG_SCORE = Math.round(RISK_BARS.reduce((s, b) => s + b.score, 0) / RISK_BARS.length);
+const LRC_DOT_COLOR = AVG_SCORE >= 65 ? 'var(--red)' : AVG_SCORE >= 40 ? 'var(--orange)' : 'var(--emerald)';
 
 function LiveRiskTracker() {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -93,7 +133,7 @@ function LiveRiskTracker() {
           }, 150 + i * 200);
         });
       },
-      { threshold: 0.3 }
+      { threshold: 0.2 }
     );
     obs.observe(card);
     return () => obs.disconnect();
@@ -102,8 +142,8 @@ function LiveRiskTracker() {
   return (
     <div className="live-risk-card glass-card tilt reveal-scale" ref={cardRef}>
       <div className="lrc-header">
-        <div className="lrc-badge">
-          <span className="lrc-live-dot" />
+        <div className="lrc-badge" style={{ color: LRC_DOT_COLOR, borderColor: `color-mix(in srgb, ${LRC_DOT_COLOR} 35%, transparent)`, background: `color-mix(in srgb, ${LRC_DOT_COLOR} 8%, transparent)` }}>
+          <span className="lrc-live-dot" style={{ background: LRC_DOT_COLOR, boxShadow: `0 0 8px ${LRC_DOT_COLOR}` }} />
           Live 2026 Data
         </div>
         <span className="lrc-scan-bar" />
@@ -150,10 +190,12 @@ interface CountUpProps {
 function CountUpStat({ prefix = '', target, decimals = 0, suffix, label }: CountUpProps) {
   const numRef = useRef<HTMLSpanElement>(null);
   const started = useRef(false);
+  const initVal = `${prefix}0${suffix}`;
 
   useEffect(() => {
     const el = numRef.current;
     if (!el) return;
+    el.textContent = initVal;
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting || started.current) return;
@@ -176,11 +218,11 @@ function CountUpStat({ prefix = '', target, decimals = 0, suffix, label }: Count
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [target, decimals, prefix, suffix]);
+  }, [target, decimals, prefix, suffix, initVal]);
 
   return (
     <div className="hero-stat">
-      <span className="hero-stat-num" ref={numRef}>{prefix}{decimals ? target.toFixed(decimals) : target}{suffix}</span>
+      <span className="hero-stat-num" ref={numRef}>{initVal}</span>
       <span className="hero-stat-label">{label}</span>
     </div>
   );
@@ -202,6 +244,7 @@ function BandStat({ prefix = '', target, decimals = 0, suffix, label }: BandStat
   useEffect(() => {
     const el = numRef.current;
     if (!el) return;
+    el.textContent = `${prefix}0${suffix}`;
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting || started.current) return;
@@ -228,7 +271,7 @@ function BandStat({ prefix = '', target, decimals = 0, suffix, label }: BandStat
 
   return (
     <div className="stat-item reveal">
-      <span className="stat-num" ref={numRef}>{prefix}{decimals ? target.toFixed(decimals) : target}{suffix}</span>
+      <span className="stat-num" ref={numRef}>{prefix}0{suffix}</span>
       <span className="stat-label">{label}</span>
     </div>
   );
@@ -345,6 +388,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
           <BandStat target={300} suffix="M+" label="Jobs exposed to automation by 2030 — Goldman Sachs 2026" />
           <BandStat target={40} suffix="%" label="Of working hours automatable with current AI — McKinsey Jan 2026" />
           <BandStat prefix="$" target={4.4} decimals={1} suffix="T" label="Annual productivity gain from AI — BCG AI at Work Dec 2025" />
+          <BandStat target={77} suffix="M+" label="New roles created by AI by 2030 — WEF Future of Jobs 2026" />
         </div>
       </div>
 
