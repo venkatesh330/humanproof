@@ -1457,13 +1457,12 @@ footer {
 .lrc-live-dot {
   width: 7px; height: 7px;
   border-radius: 50%;
-  background: var(--emerald);
-  box-shadow: 0 0 8px var(--emerald);
+  background: var(--lrc-dot, var(--emerald));
   animation: livePulse 1.5s ease-in-out infinite;
 }
 @keyframes livePulse {
-  0%,100%{ box-shadow: 0 0 0 0 rgba(0,255,159,0.6); }
-  50%    { box-shadow: 0 0 0 8px rgba(0,255,159,0); }
+  0%,100%{ box-shadow: 0 0 0 0 var(--lrc-dot-glow, rgba(0,255,159,0.6)); }
+  50%    { box-shadow: 0 0 0 8px transparent; }
 }
 .lrc-scan-bar {
   display: block;

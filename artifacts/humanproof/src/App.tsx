@@ -317,7 +317,7 @@ function useGlassRefraction() {
   }, []);
 }
 
-/* ── Scroll Velocity → ticker speed + ThreeBackground chroma ── */
+/* ── Scroll Velocity → ThreeBackground chroma (ticker handles its own speed) ── */
 function useScrollVelocity() {
   useEffect(() => {
     let lastY = 0;
@@ -325,14 +325,8 @@ function useScrollVelocity() {
       const vel = Math.abs(window.scrollY - lastY);
       lastY = window.scrollY;
       // Expose for ThreeBackground's chromatic aberration uniform
+      // Ticker reads this itself via its own scroll listener
       (window as Window & { __scrollVelocity?: number }).__scrollVelocity = vel;
-      // Accelerate ticker marquee if present
-      const ticker = document.querySelector<HTMLElement>('.ticker-track');
-      if (ticker) {
-        const base = 20;
-        const accel = Math.max(base - vel * 0.4, 4);
-        ticker.style.animationDuration = `${accel}s`;
-      }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);

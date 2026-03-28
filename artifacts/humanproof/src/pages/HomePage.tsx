@@ -110,9 +110,9 @@ const RISK_BARS = [
   { role: 'Crisis Therapist',  score: 10, color: 'var(--emerald)', label: 'Safe',     state: 'safe'     },
 ];
 
-/* Average score decides badge dot color */
-const AVG_SCORE = Math.round(RISK_BARS.reduce((s, b) => s + b.score, 0) / RISK_BARS.length);
-const LRC_DOT_COLOR = AVG_SCORE >= 65 ? 'var(--red)' : AVG_SCORE >= 40 ? 'var(--orange)' : 'var(--emerald)';
+/* Binary red/green: majority critical/high → red, else → green */
+const CRITICAL_COUNT = RISK_BARS.filter(b => b.score >= 65).length;
+const LRC_DOT_COLOR = CRITICAL_COUNT > RISK_BARS.length / 2 ? 'var(--red)' : 'var(--emerald)';
 
 function LiveRiskTracker() {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -143,7 +143,13 @@ function LiveRiskTracker() {
     <div className="live-risk-card glass-card tilt reveal-scale" ref={cardRef}>
       <div className="lrc-header">
         <div className="lrc-badge" style={{ color: LRC_DOT_COLOR, borderColor: `color-mix(in srgb, ${LRC_DOT_COLOR} 35%, transparent)`, background: `color-mix(in srgb, ${LRC_DOT_COLOR} 8%, transparent)` }}>
-          <span className="lrc-live-dot" style={{ background: LRC_DOT_COLOR, boxShadow: `0 0 8px ${LRC_DOT_COLOR}` }} />
+          <span
+            className="lrc-live-dot"
+            style={{
+              '--lrc-dot': LRC_DOT_COLOR,
+              '--lrc-dot-glow': LRC_DOT_COLOR === 'var(--red)' ? 'rgba(255,45,85,0.6)' : 'rgba(0,255,159,0.6)',
+            } as React.CSSProperties}
+          />
           Live 2026 Data
         </div>
         <span className="lrc-scan-bar" />
