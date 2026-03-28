@@ -332,7 +332,7 @@ export default function CalculatorPage() {
     setLoading(true);
     setResult(null);
     setTimeout(() => {
-      const { score, d1, d2, d3, d4, d5, augVal } = calculateScore(industryKey, workTypeKey, exp, countryKey);
+      const { score, d1, d2, d3, d4, d5, augVal } = calculateScore(industryKey, workTypeKey, exp, countryKey, workTypeLabel);
       setResult({ score, d1, d2, d3, d4, d5, augVal, industryKey, workTypeKey, workTypeLabel, exp, countryKey, countryLabel });
       setLoading(false);
       setTimeout(() => {
