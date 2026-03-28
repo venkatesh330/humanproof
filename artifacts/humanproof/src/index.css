@@ -4,9 +4,9 @@
   /* Void color palette */
   --void-black: #03010A;
   --space-navy: #07050F;
-  --bg: #0A0A1F;
-  --bg2: #0F0F2A;
-  --bg3: #13132E;
+  --bg: #03010A;
+  --bg2: #07050F;
+  --bg3: #0A0818;
   --surface-panel: rgba(255,255,255,0.04);
   --surface: rgba(255,255,255,0.03);
   --surface2: rgba(255,255,255,0.06);
