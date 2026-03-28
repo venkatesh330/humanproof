@@ -1121,6 +1121,14 @@ footer {
     border-color: rgba(0,245,255,0.4);
   }
 
+  #cursor-ring.on-score {
+    width: 28px;
+    height: 28px;
+    border-color: var(--cyan);
+    border-radius: 0;
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+
   #cursor-dot.hidden,
   #cursor-ring.hidden {
     opacity: 0;
@@ -1182,4 +1190,63 @@ footer {
 /* ── Scroll Velocity Ticker Accelerator ── */
 .ticker-track {
   transition: animation-duration 0.3s ease;
+}
+
+/* ── Wider CSS Adoption: upgrade existing components with new tokens ── */
+
+/* Buttons — spring transition + magnetic will-change */
+.btn-primary, .btn-teal, .calc-btn, .nav-cta, .pricing-btn {
+  transition: transform 0.4s var(--spring), box-shadow 0.3s var(--smooth), background 0.25s, color 0.25s, border-color 0.25s;
+  will-change: transform;
+}
+
+/* Cards — adopt glass surface + spring hover */
+.card {
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  transition: border-color 0.3s var(--smooth), background 0.3s var(--smooth), box-shadow 0.3s var(--smooth), transform 0.3s var(--spring);
+}
+
+/* Pricing cards — glass treatment */
+.pricing-card {
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  transition: border-color 0.3s var(--smooth), transform 0.4s var(--spring), box-shadow 0.3s var(--smooth);
+  will-change: transform;
+}
+
+/* Resource cards — spring lift */
+.resource-card {
+  transition: border-color 0.3s var(--smooth), background 0.3s var(--smooth), transform 0.35s var(--spring), box-shadow 0.3s var(--smooth);
+  will-change: transform;
+}
+
+/* Calc card — glass surface */
+.calc-card {
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
+/* Result panel — glass */
+.result-panel {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Number/stat displays — mark as risk-score areas for cursor crosshair */
+.result-score, .hero-stat-num, .stat-num {
+  cursor: crosshair;
+}
+
+/* Nav scrolled — use void-black for deeper glass */
+.navbar.scrolled {
+  background: rgba(3,1,10,0.92);
+}
+
+/* Holo badge on hero-badge */
+.hero-badge {
+  transition: box-shadow 0.3s var(--smooth);
+}
+.hero-badge:hover {
+  box-shadow: 0 0 20px rgba(0,245,255,0.15);
 }

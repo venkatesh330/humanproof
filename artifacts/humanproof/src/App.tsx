@@ -176,12 +176,14 @@ function useCursor() {
       const target = e.target as Element;
       ring.className = '';
       dot.className = '';
-      if (target.closest('button, .btn-primary, .btn-teal, .calc-btn, .nav-cta')) {
+      if (target.closest('button, .btn-primary, .btn-teal, .calc-btn, .nav-cta, .pricing-btn, .footer-email-btn')) {
         dot.className = 'hidden';
         ring.className = 'hidden';
-      } else if (target.closest('.card, .glass-card, .tilt, .pricing-card, .resource-card')) {
+      } else if (target.closest('.result-score, .hero-stat-num, .stat-num, .score-num, [data-risk-score]')) {
+        ring.className = 'on-score';
+      } else if (target.closest('.card, .glass-card, .tilt, .pricing-card, .resource-card, .calc-card')) {
         ring.className = 'on-card';
-      } else if (target.closest('a, [role="button"]')) {
+      } else if (target.closest('a, [role="button"], [role="tab"]')) {
         ring.className = 'on-link';
       }
     };
@@ -219,11 +221,13 @@ function useCursor() {
   }, []);
 }
 
-/* ── Magnetic Spring-Pull ── */
+/* ── Magnetic Spring-Pull — targets all primary buttons + .magnetic ── */
+const MAGNETIC_SELECTOR = '.magnetic, .btn-primary, .btn-teal, .calc-btn, .nav-cta, .pricing-btn.primary, .footer-email-btn';
+
 function useMagnetic() {
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
-      document.querySelectorAll<HTMLElement>('.magnetic').forEach(el => {
+      document.querySelectorAll<HTMLElement>(MAGNETIC_SELECTOR).forEach(el => {
         const r = el.getBoundingClientRect();
         const cx = r.left + r.width / 2;
         const cy = r.top + r.height / 2;
@@ -232,7 +236,7 @@ function useMagnetic() {
         const dist = Math.sqrt(dx * dx + dy * dy);
         const radius = 80;
         if (dist < radius) {
-          const force = (1 - dist / radius) * 0.35;
+          const force = (1 - dist / radius) * 0.32;
           el.style.transform = `translate(${dx * force}px, ${dy * force}px)`;
         } else {
           el.style.transform = '';

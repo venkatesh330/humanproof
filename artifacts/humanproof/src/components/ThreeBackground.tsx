@@ -536,7 +536,10 @@ export default function ThreeBackground() {
         h.mesh.scale.setScalar(h.currentScale);
       });
 
-      const chromaAmount = Math.min(Math.abs(scrollVelocity) * 0.5, 6);
+      // Prefer App-level scroll velocity (shared contract with useScrollVelocity hook)
+      const extVel = (window as Window & { __scrollVelocity?: number }).__scrollVelocity;
+      const effectiveVel = extVel !== undefined ? extVel : scrollVelocity;
+      const chromaAmount = Math.min(Math.abs(effectiveVel) * 0.5, 6);
       (chromaPass.material as THREE.ShaderMaterial).uniforms.amount.value = chromaAmount;
 
       composer.render();
