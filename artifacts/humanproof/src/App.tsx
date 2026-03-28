@@ -42,7 +42,7 @@ function useScrollReveal() {
   }, []);
 }
 
-/* ── 3D Tilt: perspective(1000px) + translateZ(20px) lift + specular CSS vars ── */
+/* ── 3D Tilt: uses CSS vars so magnetic can compose without conflict ── */
 function useTilt() {
   useEffect(() => {
     const init = () => {
@@ -57,7 +57,10 @@ function useTilt() {
           const ry = -(e.clientX - cx) / r.width * 12;
           const tx = ((e.clientX - r.left) / r.width) * 100;
           const ty = ((e.clientY - r.top) / r.height) * 100;
-          el.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(20px)`;
+          // Set CSS vars — transform composed in CSS to avoid overwrite conflict
+          el.style.setProperty('--tilt-rx', `${rx}deg`);
+          el.style.setProperty('--tilt-ry', `${ry}deg`);
+          el.style.setProperty('--tilt-z', '20px');
           el.style.setProperty('--tx', `${tx}`);
           el.style.setProperty('--ty', `${ty}`);
           el.style.boxShadow = `
@@ -67,7 +70,9 @@ function useTilt() {
           `;
         });
         el.addEventListener('mouseleave', () => {
-          el.style.transform = '';
+          el.style.setProperty('--tilt-rx', '0deg');
+          el.style.setProperty('--tilt-ry', '0deg');
+          el.style.setProperty('--tilt-z', '0px');
           el.style.boxShadow = '';
           el.style.removeProperty('--tx');
           el.style.removeProperty('--ty');
@@ -226,6 +231,13 @@ const MAGNETIC_SELECTOR = '.magnetic, .btn-primary, .btn-teal, .calc-btn, .nav-c
 
 function useMagnetic() {
   useEffect(() => {
+    const resetAll = () => {
+      document.querySelectorAll<HTMLElement>(MAGNETIC_SELECTOR).forEach(el => {
+        el.style.setProperty('--mag-x', '0px');
+        el.style.setProperty('--mag-y', '0px');
+      });
+    };
+
     const onMove = (e: MouseEvent) => {
       document.querySelectorAll<HTMLElement>(MAGNETIC_SELECTOR).forEach(el => {
         const r = el.getBoundingClientRect();
@@ -237,14 +249,25 @@ function useMagnetic() {
         const radius = 80;
         if (dist < radius) {
           const force = (1 - dist / radius) * 0.32;
-          el.style.transform = `translate(${dx * force}px, ${dy * force}px)`;
+          // Set CSS vars — composed with tilt vars in CSS transform
+          el.style.setProperty('--mag-x', `${dx * force}px`);
+          el.style.setProperty('--mag-y', `${dy * force}px`);
         } else {
-          el.style.transform = '';
+          el.style.setProperty('--mag-x', '0px');
+          el.style.setProperty('--mag-y', '0px');
         }
       });
     };
+
     document.addEventListener('mousemove', onMove);
-    return () => document.removeEventListener('mousemove', onMove);
+    // Reset all elements when pointer exits the browser window
+    document.addEventListener('mouseleave', resetAll);
+    window.addEventListener('blur', resetAll);
+    return () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseleave', resetAll);
+      window.removeEventListener('blur', resetAll);
+    };
   }, []);
 }
 
