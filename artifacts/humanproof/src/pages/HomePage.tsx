@@ -67,16 +67,22 @@ function DisplacementTicker() {
     track.addEventListener('mouseenter', onEnter);
     track.addEventListener('mouseleave', onLeave);
 
+    let scrollDecayTimer = 0;
     const onScroll = () => {
       if (hovering) return;
       const vel = (window as Window & { __scrollVelocity?: number }).__scrollVelocity ?? 0;
       const target = Math.max(BASE_DURATION - vel * 0.5, MIN_DURATION);
       track.style.animationDuration = `${target.toFixed(2)}s`;
+      clearTimeout(scrollDecayTimer);
+      scrollDecayTimer = window.setTimeout(() => {
+        if (!hovering) smoothTo(BASE_DURATION);
+      }, 300);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
 
     return () => {
       cancelAnimationFrame(deccelRaf);
+      clearTimeout(scrollDecayTimer);
       track.removeEventListener('mouseenter', onEnter);
       track.removeEventListener('mouseleave', onLeave);
       window.removeEventListener('scroll', onScroll);

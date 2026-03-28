@@ -1597,13 +1597,13 @@ footer {
 
 /* Critical row pulse on entrance */
 @keyframes criticalPulse {
-  0%   { background: rgba(255,45,85,0.18); }
-  25%  { background: rgba(255,45,85,0.06); }
-  50%  { background: rgba(255,45,85,0.18); }
+  0%   { background: rgba(255,45,85,0.22); }
+  15%  { background: rgba(255,45,85,0.08); }
+  30%  { background: rgba(255,45,85,0.22); }
   100% { background: transparent; }
 }
 .critical-row.risk-row-critical-pulse {
-  animation: criticalPulse 0.7s ease forwards;
+  animation: criticalPulse 0.3s ease forwards;
 }
 .critical-row td { color: var(--text); }
 
