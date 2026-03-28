@@ -1,3 +1,5 @@
+import { SKILL_RISK_DELTA_2026 } from './skillRiskDelta2026';
+
 export interface Skill {
   id: number;
   name: string;
@@ -263,5 +265,11 @@ export const skillsDataNew: Skill[] = [
   { id: 227, name: 'Emergency judgment', category: 'Interpersonal', riskScore: 12, trend: 'stable' },
   { id: 228, name: 'Cultural intuition', category: 'Interpersonal', riskScore: 6, trend: 'stable' },
 ];
+
+skillsDataNew.forEach(skill => {
+  if (SKILL_RISK_DELTA_2026[skill.name] !== undefined) {
+    skill.riskScore = SKILL_RISK_DELTA_2026[skill.name];
+  }
+});
 
 export const skillCategories = [...new Set(skillsDataNew.map(s => s.category))];

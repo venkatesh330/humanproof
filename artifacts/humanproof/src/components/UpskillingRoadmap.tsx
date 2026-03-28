@@ -3,11 +3,17 @@ import { useHumanProof } from '../context/HumanProofContext';
 import { getRiskLabel } from '../utils/riskCalculations';
 import { getCoursesForSkill, getJobRoleRoadmap, getDifficultyDots, Course, RoadmapPhase } from '../data/courseDatabase';
 
+type Intent = 'protect' | 'pivot' | null;
+
 export default function UpskillingRoadmap({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   const { state } = useHumanProof();
   const [expandedSkill, setExpandedSkill] = useState<string | null>(null);
   const [expandedPhase, setExpandedPhase] = useState<number | null>(0);
   const [toast, setToast] = useState<string | null>(null);
+  const [intentMap, setIntentMap] = useState<Record<string, Intent>>({});
+
+  const setIntent = (skillName: string, intent: Intent) =>
+    setIntentMap(prev => ({ ...prev, [skillName]: intent }));
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -198,31 +204,83 @@ export default function UpskillingRoadmap({ onNavigate }: { onNavigate?: (tab: s
 
                 {isExpanded && (
                   <div style={{ borderTop: `1px solid ${cssVar}20`, padding: '0 24px 24px' }}>
-                    <div style={{ paddingTop: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                      {courses.map((course: Course, ci: number) => (
-                        <div key={ci} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 10, padding: '16px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
-                          <div style={{ flex: 1, minWidth: 200 }}>
-                            <div style={{ color: 'var(--text)', fontWeight: 600, fontSize: '0.9rem', marginBottom: 4 }}>{course.title}</div>
-                            <div style={{ color: 'var(--text2)', fontSize: '0.8rem', marginBottom: 6 }}>{course.description}</div>
-                            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-                              <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>📚 {course.provider}</span>
-                              <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>⏱ {course.duration}</span>
-                              <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--emerald)' }}>↑ {course.skillImpact}</span>
-                              {course.difficulty && (
-                                <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)', letterSpacing: '0.05em' }} title={course.difficulty}>
-                                  {getDifficultyDots(course.difficulty)}
-                                </span>
-                              )}
-                            </div>
+                    <div style={{ paddingTop: 20 }}>
+                      {intentMap[skill.name] == null ? (
+                        <div style={{ textAlign: 'center', padding: '16px 0 8px' }}>
+                          <div style={{ color: 'var(--text2)', fontSize: '0.8rem', marginBottom: 16 }}>
+                            What's your goal for <strong style={{ color: 'var(--text)' }}>{skill.name}</strong>?
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
-                            <div style={{ fontFamily: 'var(--mono)', fontSize: '1rem', color: 'var(--text)', fontWeight: 600 }}>{course.price}</div>
-                            <a href={course.affiliateUrl} target="_blank" rel="noopener noreferrer" style={{ background: 'var(--violet)', color: 'white', textDecoration: 'none', borderRadius: 6, padding: '6px 14px', fontFamily: 'var(--mono)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                              Enrol →
-                            </a>
+                          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+                            <button
+                              onClick={() => setIntent(skill.name, 'protect')}
+                              style={{ background: 'rgba(0,245,255,0.1)', border: '1px solid var(--cyan)', color: 'var(--cyan)', borderRadius: 8, padding: '10px 22px', fontFamily: 'var(--mono)', fontSize: '0.75rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em' }}
+                            >
+                              🛡 Protect this skill
+                            </button>
+                            <button
+                              onClick={() => setIntent(skill.name, 'pivot')}
+                              style={{ background: 'rgba(251,191,36,0.1)', border: '1px solid var(--yellow)', color: 'var(--yellow)', borderRadius: 8, padding: '10px 22px', fontFamily: 'var(--mono)', fontSize: '0.75rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em' }}
+                            >
+                              ↗ Pivot away from it
+                            </button>
                           </div>
                         </div>
-                      ))}
+                      ) : intentMap[skill.name] === 'pivot' ? (
+                        <div style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 10, padding: '18px 20px' }}>
+                          <div style={{ color: 'var(--yellow)', fontFamily: 'var(--mono)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>↗ Pivot Strategy</div>
+                          <p style={{ color: 'var(--text2)', fontSize: '0.82rem', lineHeight: 1.6, margin: '0 0 12px' }}>
+                            Instead of competing with AI on <strong style={{ color: 'var(--text)' }}>{skill.name}</strong>, focus on roles that <em>govern, audit, and direct</em> AI output in this domain. Pair your existing knowledge with adjacent human skills — stakeholder management, strategic judgment, and ethical oversight.
+                          </p>
+                          <button
+                            onClick={() => onNavigate?.('roadmap')}
+                            style={{ background: 'none', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--yellow)', borderRadius: 6, padding: '6px 14px', fontFamily: 'var(--mono)', fontSize: '0.7rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em' }}
+                          >
+                            See full roadmap →
+                          </button>
+                          <button
+                            onClick={() => setIntent(skill.name, null)}
+                            style={{ marginLeft: 10, background: 'none', border: 'none', color: 'var(--text2)', fontSize: '0.7rem', cursor: 'pointer', textDecoration: 'underline' }}
+                          >
+                            Change
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                            <div style={{ color: 'var(--cyan)', fontFamily: 'var(--mono)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>🛡 Protection roadmap</div>
+                            <button
+                              onClick={() => setIntent(skill.name, null)}
+                              style={{ background: 'none', border: 'none', color: 'var(--text2)', fontSize: '0.7rem', cursor: 'pointer', textDecoration: 'underline' }}
+                            >
+                              Change goal
+                            </button>
+                          </div>
+                          {courses.map((course: Course, ci: number) => (
+                            <div key={ci} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 10, padding: '16px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+                              <div style={{ flex: 1, minWidth: 200 }}>
+                                <div style={{ color: 'var(--text)', fontWeight: 600, fontSize: '0.9rem', marginBottom: 4 }}>{course.title}</div>
+                                <div style={{ color: 'var(--text2)', fontSize: '0.8rem', marginBottom: 6 }}>{course.description}</div>
+                                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                                  <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>📚 {course.provider}</span>
+                                  <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>⏱ {course.duration}</span>
+                                  <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--emerald)' }}>↑ {course.skillImpact}</span>
+                                  {course.difficulty && (
+                                    <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)', letterSpacing: '0.05em' }} title={course.difficulty}>
+                                      {getDifficultyDots(course.difficulty)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
+                                <div style={{ fontFamily: 'var(--mono)', fontSize: '1rem', color: 'var(--text)', fontWeight: 600 }}>{course.price}</div>
+                                <a href={course.affiliateUrl} target="_blank" rel="noopener noreferrer" style={{ background: 'var(--violet)', color: 'white', textDecoration: 'none', borderRadius: 6, padding: '6px 14px', fontFamily: 'var(--mono)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                                  Enrol →
+                                </a>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

@@ -30,7 +30,7 @@ function uuid() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-export default function HumanEdgeJournal() {
+export default function HumanEdgeJournal({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   const { state } = useHumanProof();
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [showModal, setShowModal] = useState(false);
@@ -217,8 +217,15 @@ export default function HumanEdgeJournal() {
                         {dimensionLabels[entry.dimension]}
                       </span>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text2)', fontFamily: 'var(--mono)' }}>{entry.date}</span>
-                      {entry.humanScore && (
+                      {entry.humanScore != null ? (
                         <span style={{ fontSize: '0.75rem', color: 'var(--text2)', fontFamily: 'var(--mono)' }}>Human Score: {entry.humanScore}</span>
+                      ) : (
+                        <button
+                          onClick={() => onNavigate?.('quiz')}
+                          style={{ background: 'none', border: '1px solid rgba(0,245,255,0.3)', color: 'var(--cyan)', borderRadius: 6, padding: '2px 10px', fontFamily: 'var(--mono)', fontSize: '0.65rem', cursor: 'pointer', letterSpacing: '0.03em' }}
+                        >
+                          Take the Human Index quiz →
+                        </button>
                       )}
                     </div>
                   </div>

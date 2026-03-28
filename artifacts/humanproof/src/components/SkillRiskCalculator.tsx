@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer, Tooltip,
   BarChart, Bar, XAxis, YAxis, Cell,
@@ -6,7 +6,7 @@ import {
 import { skillsDataNew, Skill } from '../data/skillsDataNew';
 import { getRiskLabel } from '../utils/riskCalculations';
 import { useHumanProof } from '../context/HumanProofContext';
-import { SKILL_INSIGHTS_2026, SKILL_AI_TOOLS } from '../data/skillInsights';
+import { SKILL_INSIGHTS_2026, SkillInsight } from '../data/skillInsights';
 import { RESEARCH_SOURCES_2026 } from '../data/sources2026';
 
 const MAX_SKILLS = 20;
@@ -17,16 +17,53 @@ const INDUSTRY_MULT: Record<string, number> = {
   'Healthcare': 0.70, 'People Ops': 1.10, 'Sales': 1.05,
 };
 
-function getSmartRiskScore(skillName: string, industry?: string | null): number {
+const HUMAN_KEYWORDS = [
+  'empathy', 'relationship', 'trust', 'leadership', 'judgment', 'ethics',
+  'counsel', 'mentor', 'coach', 'presence', 'culture', 'crisis', 'community',
+  'facilitat', 'negotiat', 'creativit', 'vision', 'compassion', 'intuition',
+  'persuasion', 'listen', 'collaborat', 'diplomat', 'inspir', 'storytell',
+  'conflict', 'wellbeing', 'emotional', 'spiritual', 'grief', 'motivat',
+];
+const TECH_KEYWORDS = [
+  'code', 'script', 'automate', 'generate', 'report', 'analys', 'analyze',
+  'data', 'document', 'draft', 'write', 'research', 'review', 'model',
+  'test', 'audit', 'transcri', 'translat', 'classif', 'predict', 'detect',
+  'index', 'extract', 'process', 'entry', 'log', 'monitor', 'schedule',
+];
+
+function scoreCustomSkill(skillName: string, industry?: string | null): number {
   const name = skillName.toLowerCase();
-  const humanKeywords = ['empathy', 'relationship', 'trust', 'leadership', 'judgment', 'ethics', 'counsel', 'mentor', 'coach', 'presence', 'culture', 'crisis', 'community', 'facilitat', 'negotiat'];
-  const techKeywords = ['code', 'script', 'automate', 'generate', 'report', 'analyse', 'analyze', 'data', 'document', 'draft', 'write', 'research', 'review', 'model'];
-  const isHuman = humanKeywords.some(k => name.includes(k));
-  const isTech = techKeywords.some(k => name.includes(k));
-  const base = isHuman ? 12 : isTech ? 82 : 50;
+  const humanHits = HUMAN_KEYWORDS.filter(k => name.includes(k)).length;
+  const techHits = TECH_KEYWORDS.filter(k => name.includes(k)).length;
+  const total = humanHits + techHits;
+  const base = total === 0
+    ? 50
+    : Math.round((techHits / total) * 86 + (humanHits / total) * 10);
   const mult = industry ? (INDUSTRY_MULT[industry] || 1.0) : 1.0;
-  return Math.min(98, Math.round(base * mult));
+  return Math.min(98, Math.max(2, Math.round(base * mult)));
 }
+
+function getSkillInsight(skill: Skill): SkillInsight {
+  const explicit = SKILL_INSIGHTS_2026[skill.name];
+  if (explicit) return explicit;
+  if (skill.riskScore < 30) {
+    return {
+      why_protected: `${skill.name} requires human judgment, trust, or embodied experience that AI cannot reliably replicate in ${new Date().getFullYear()}.`,
+      action: `Document measurable outcomes where your ${skill.name.toLowerCase()} created irreplaceable value. Build a case-study portfolio.`,
+    };
+  } else if (skill.riskScore >= 70) {
+    return {
+      threat: `AI tooling is automating core ${skill.name.toLowerCase()} workflows. Your 2026 risk score of ${skill.riskScore} places this in the high-displacement zone.`,
+      pivot: `Identify the highest-complexity applications of ${skill.name.toLowerCase()} that require uniquely human judgment and reposition there.`,
+    };
+  }
+  return {
+    threat: `${skill.name} sits in a mid-range risk zone — parts are automatable, others are not.`,
+    action: `Focus on the most judgment-intensive applications of ${skill.name.toLowerCase()} and document your edge over AI outputs.`,
+  };
+}
+
+const LS_KEY = 'hp_skill_selections';
 
 interface WeightedSkill extends Skill {
   weight: 0.5 | 1 | 2;
@@ -40,6 +77,22 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
   const [customSkill, setCustomSkill] = useState('');
   const [showResults, setShowResults] = useState(false);
   const [showSources, setShowSources] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as WeightedSkill[];
+        if (Array.isArray(parsed) && parsed.length > 0) setSelectedSkills(parsed);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(selectedSkills));
+    } catch {}
+  }, [selectedSkills]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -71,7 +124,7 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
       id: Date.now(),
       name: customSkill.trim(),
       category: 'Custom',
-      riskScore: getSmartRiskScore(customSkill, state.industry),
+      riskScore: scoreCustomSkill(customSkill, state.industry),
       trend: 'rising',
       weight: 1,
     };
@@ -200,7 +253,7 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
         </div>
         {customSkill && (
           <div style={{ marginTop: 6, fontSize: '0.75rem', color: 'var(--text2)' }}>
-            Smart default: <span style={{ color: 'var(--cyan)', fontFamily: 'var(--mono)' }}>{getSmartRiskScore(customSkill, state.industry)}</span> risk score based on keyword analysis
+            Smart default: <span style={{ color: 'var(--cyan)', fontFamily: 'var(--mono)' }}>{scoreCustomSkill(customSkill, state.industry)}</span> risk score based on keyword blend analysis
           </div>
         )}
       </div>
@@ -296,7 +349,7 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
             <div style={{ background: 'rgba(0,255,159,0.05)', border: '1px solid rgba(0,255,159,0.2)', borderRadius: 12, padding: 20 }}>
               <div style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--emerald)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>✓ Your Safest Skills</div>
               {safest.map(s => {
-                const insight = SKILL_INSIGHTS_2026[s.name];
+                const insight = getSkillInsight(s);
                 return (
                   <div key={s.id} style={{ padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', marginBottom: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
@@ -304,9 +357,9 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
                       <span style={{ fontFamily: 'var(--mono)', fontSize: '0.85rem', color: 'var(--emerald)', fontWeight: 700 }}>{s.riskScore}</span>
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--emerald)' }}>{s.riskScore}% AI risk · strongly protected</div>
-                    {insight?.why_protected && <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.4 }}>{insight.why_protected}</div>}
-                    {insight?.action && <div style={{ fontSize: '0.72rem', color: 'var(--cyan)', marginTop: 4 }}>→ {insight.action}</div>}
-                    {insight?.source && <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', marginTop: 4 }}>Source: {insight.source}</div>}
+                    {insight.why_protected && <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.4 }}>{insight.why_protected}</div>}
+                    {insight.action && <div style={{ fontSize: '0.72rem', color: 'var(--cyan)', marginTop: 4 }}>→ {insight.action}</div>}
+                    {insight.source && <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', marginTop: 4 }}>Source: {insight.source}</div>}
                   </div>
                 );
               })}
@@ -314,8 +367,7 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
             <div style={{ background: 'rgba(255,71,87,0.05)', border: '1px solid rgba(255,71,87,0.2)', borderRadius: 12, padding: 20 }}>
               <div style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--red)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>⚠ Highest Risk Skills</div>
               {riskiest.map(s => {
-                const insight = SKILL_INSIGHTS_2026[s.name];
-                const aiTools = SKILL_AI_TOOLS[s.name];
+                const insight = getSkillInsight(s);
                 return (
                   <div key={s.id} style={{ padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', marginBottom: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
@@ -323,16 +375,16 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
                       <span style={{ fontFamily: 'var(--mono)', fontSize: '0.85rem', color: 'var(--red)', fontWeight: 700 }}>{s.riskScore}</span>
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--red)' }}>{s.riskScore}% AI risk · 2026</div>
-                    {insight?.threat && <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.4 }}>{insight.threat}</div>}
-                    {aiTools && (
+                    {insight.threat && <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.4 }}>{insight.threat}</div>}
+                    {insight.aiTools && insight.aiTools.length > 0 && (
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
-                        {aiTools.map(tool => (
+                        {insight.aiTools.map(tool => (
                           <span key={tool} style={{ fontSize: '0.62rem', padding: '2px 7px', borderRadius: 4, background: 'rgba(255,255,255,0.08)', color: 'var(--text2)', border: '1px solid rgba(255,255,255,0.12)' }}>{tool}</span>
                         ))}
                       </div>
                     )}
-                    {insight?.pivot && <div style={{ fontSize: '0.72rem', color: 'var(--cyan)', marginTop: 4 }}>→ {insight.pivot}</div>}
-                    {insight?.source && <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', marginTop: 4 }}>Source: {insight.source}</div>}
+                    {insight.pivot && <div style={{ fontSize: '0.72rem', color: 'var(--cyan)', marginTop: 4 }}>→ {insight.pivot}</div>}
+                    {insight.source && <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', marginTop: 4 }}>Source: {insight.source}</div>}
                   </div>
                 );
               })}

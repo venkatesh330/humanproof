@@ -113,14 +113,14 @@ export default function ToolsPage() {
         </div>
         <div style={{ display: activeTab === 'roadmap' ? 'block' : 'none' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-            <UpskillingRoadmap />
+            <UpskillingRoadmap onNavigate={navigate} />
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: 40 }}>
               <DisplacementForecast onNavigate={navigate} />
             </div>
           </div>
         </div>
         <div style={{ display: activeTab === 'journal' ? 'block' : 'none' }}>
-          <HumanEdgeJournal />
+          <HumanEdgeJournal onNavigate={navigate} />
         </div>
         <div style={{ display: activeTab === 'progress' ? 'block' : 'none' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
