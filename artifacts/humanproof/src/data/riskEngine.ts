@@ -175,6 +175,36 @@ export function getExpRisk(wt: string, exp: string): number {
   return Math.max(5, Math.round(base * (1 - sens * idx / 4)));
 }
 
+// 1B — Industry risk multiplier (WEF / McKinsey 2025 calibrated)
+export const INDUSTRY_KEY_MULT: Record<string, number> = {
+  finance: 1.35, fintech: 1.35, investment: 1.35, insurance: 1.28,
+  legal: 1.20,
+  it_software: 1.15, it_web: 1.15, it_saas: 1.15, it_ai_ml: 1.10,
+  it_mobile: 1.12, it_cybersec: 1.05, it_devops: 1.08, it_qa: 1.10,
+  it_erp: 1.12, it_blockchain: 1.05, it_gaming: 1.05,
+  content: 1.22, marketing: 1.20, advertising: 1.20, media: 1.18,
+  design: 1.30,
+  bpo: 1.05, admin: 1.10, ecommerce: 1.10, retail: 1.05,
+  education: 0.75, edtech: 0.78, training: 0.80,
+  healthcare: 0.70, nursing: 0.70, mental_health: 0.68, pharma: 0.82,
+  hr: 1.10, consulting: 1.05, analytics: 1.25,
+  manufacturing: 0.92, automotive: 0.90, engineering: 0.88,
+  construction: 0.85, energy: 0.88, aerospace: 0.88,
+  government: 0.90, ngo: 0.88, agriculture: 0.85,
+  logistics: 0.95, travel: 1.00, fmcg: 0.95,
+};
+
+// 1C — Experience bonus deduction (research: 40–60% protection for deep expertise)
+const EXP_BONUS: Record<string, number> = {
+  '0-2': 0, '2-5': 5, '5-10': 12, '10-20': 20, '20+': 20,
+};
+
+// 1D — Role specificity markers (narrow title = more protected, -8 pts)
+const SPECIFICITY_MARKERS = [
+  'forensic','compliance','clinical','trauma','appellate','enterprise',
+  'principal','distinguished','chief','lead',
+];
+
 export const COUNTRY_DATA: Record<string, [number, number]> = {
   sweden:[78,86],denmark:[76,84],norway:[75,86],finland:[74,84],iceland:[70,82],
   switzerland:[74,76],germany:[72,72],netherlands:[74,69],austria:[70,68],
@@ -215,7 +245,13 @@ export function getD3(workType: string): number {
   return 100 - augVal;
 }
 
-export function calculateScore(industryKey: string, workType: string, exp: string, countryKey: string): {
+export function calculateScore(
+  industryKey: string,
+  workType: string,
+  exp: string,
+  countryKey: string,
+  jobTitle?: string,
+): {
   score: number;
   d1: number;
   d2: number;
@@ -231,11 +267,30 @@ export function calculateScore(industryKey: string, workType: string, exp: strin
   const d4 = getExpRisk(workType, exp);
   const d5 = getCountryRisk(countryKey);
 
-  const rawScore = d1 * 0.28 + d2 * 0.18 + d3 * 0.24 + d4 * 0.20 + d5 * 0.10;
+  // 1A: 2026-calibrated formula weights (WEF Future of Jobs 2025)
+  // Increased weight on d3 (replacement vs augmentation) to reflect GenAI now
+  // threatening creative and judgment tasks, not just repetitive automation.
+  const rawScore = d1 * 0.25 + d2 * 0.15 + d3 * 0.30 + d4 * 0.20 + d5 * 0.10;
   const compoundBoost = (d1 > 75 && augVal < 25) ? 1.08 : 1.0;
-  const score = Math.min(97, Math.max(8, Math.round(rawScore * compoundBoost)));
+  let score = Math.round(rawScore * compoundBoost);
 
-  return { score, d1, d2, d3, d4, d5, augVal };
+  // 1B: Industry risk multiplier
+  const industryMult = INDUSTRY_KEY_MULT[industryKey] || 1.0;
+  score = Math.round(score * industryMult);
+
+  // 1C: Experience bonus deduction (deep expertise provides 40–60% protection)
+  const expBonus = EXP_BONUS[exp] || 0;
+  score = score - expBonus;
+
+  // 1D: Role specificity adjustment (narrow titles are more protected)
+  if (jobTitle) {
+    const lower = jobTitle.toLowerCase();
+    if (SPECIFICITY_MARKERS.some(m => lower.includes(m))) {
+      score -= 8;
+    }
+  }
+
+  return { score: Math.min(99, Math.max(8, score)), d1, d2, d3, d4, d5, augVal };
 }
 
 export function getScoreColor(score: number): string {

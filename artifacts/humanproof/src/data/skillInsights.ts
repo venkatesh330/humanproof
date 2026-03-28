@@ -158,7 +158,6 @@ export const SKILL_AI_TOOLS: Record<string, string[]> = {
   'Graphic design (templates)': ['Canva AI', 'Adobe Firefly', 'Midjourney'],
   'Technical writing': ['Claude 3.5', 'Notion AI', 'Writer AI'],
   'Translation': ['DeepL Pro', 'Google Translate AI', 'GPT-4o'],
-  'Spreadsheet modelling': ['Copilot in Excel', 'Claude', 'GPT-4o'],
   'Financial modelling': ['Copilot in Excel', 'Runway Financial', 'Causal'],
   'IT support': ['Intercom AI', 'Zendesk AI', 'ServiceNow AI'],
   'Radiology interpretation': ['Med-Gemini', 'Rad AI', 'Aidoc'],
