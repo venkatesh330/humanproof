@@ -1,20 +1,45 @@
 import { useState, useMemo } from 'react';
 import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer, Tooltip,
+  BarChart, Bar, XAxis, YAxis, Cell,
 } from 'recharts';
 import { skillsDataNew, Skill } from '../data/skillsDataNew';
 import { getRiskLabel } from '../utils/riskCalculations';
 import { useHumanProof } from '../context/HumanProofContext';
+import { SKILL_INSIGHTS_2026, SKILL_AI_TOOLS } from '../data/skillInsights';
+import { RESEARCH_SOURCES_2026 } from '../data/sources2026';
 
 const MAX_SKILLS = 20;
 
+const INDUSTRY_MULT: Record<string, number> = {
+  'Finance': 1.35, 'Accounting': 1.40, 'Legal': 1.20, 'Technology': 1.15,
+  'Analytics': 1.25, 'Marketing': 1.20, 'Creative': 1.30, 'Education': 0.75,
+  'Healthcare': 0.70, 'People Ops': 1.10, 'Sales': 1.05,
+};
+
+function getSmartRiskScore(skillName: string, industry?: string | null): number {
+  const name = skillName.toLowerCase();
+  const humanKeywords = ['empathy', 'relationship', 'trust', 'leadership', 'judgment', 'ethics', 'counsel', 'mentor', 'coach', 'presence', 'culture', 'crisis', 'community', 'facilitat', 'negotiat'];
+  const techKeywords = ['code', 'script', 'automate', 'generate', 'report', 'analyse', 'analyze', 'data', 'document', 'draft', 'write', 'research', 'review', 'model'];
+  const isHuman = humanKeywords.some(k => name.includes(k));
+  const isTech = techKeywords.some(k => name.includes(k));
+  const base = isHuman ? 12 : isTech ? 82 : 50;
+  const mult = industry ? (INDUSTRY_MULT[industry] || 1.0) : 1.0;
+  return Math.min(98, Math.round(base * mult));
+}
+
+interface WeightedSkill extends Skill {
+  weight: 0.5 | 1 | 2;
+}
+
 export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab: string) => void }) {
-  const { dispatch } = useHumanProof();
+  const { state, dispatch } = useHumanProof();
   const [search, setSearch] = useState('');
-  const [selectedSkills, setSelectedSkills] = useState<Skill[]>([]);
+  const [selectedSkills, setSelectedSkills] = useState<WeightedSkill[]>([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [customSkill, setCustomSkill] = useState('');
   const [showResults, setShowResults] = useState(false);
+  const [showSources, setShowSources] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -26,7 +51,7 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
 
   const addSkill = (skill: Skill) => {
     if (selectedSkills.length >= MAX_SKILLS) return;
-    setSelectedSkills(prev => [...prev, skill]);
+    setSelectedSkills(prev => [...prev, { ...skill, weight: 1 }]);
     setSearch('');
     setDropdownOpen(false);
   };
@@ -36,21 +61,31 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
     if (showResults) setShowResults(false);
   };
 
+  const setWeight = (id: number, weight: 0.5 | 1 | 2) => {
+    setSelectedSkills(prev => prev.map(s => s.id === id ? { ...s, weight } : s));
+  };
+
   const addCustomSkill = () => {
     if (!customSkill.trim() || selectedSkills.length >= MAX_SKILLS) return;
-    const newSkill: Skill = {
+    const newSkill: WeightedSkill = {
       id: Date.now(),
       name: customSkill.trim(),
       category: 'Custom',
-      riskScore: 50,
+      riskScore: getSmartRiskScore(customSkill, state.industry),
       trend: 'rising',
+      weight: 1,
     };
     setSelectedSkills(prev => [...prev, newSkill]);
     setCustomSkill('');
   };
 
-  const avgScore = selectedSkills.length > 0
-    ? Math.round(selectedSkills.reduce((sum, s) => sum + s.riskScore, 0) / selectedSkills.length)
+  const hasCustomWeights = selectedSkills.some(s => s.weight !== 1);
+
+  const weightedScore = selectedSkills.length > 0
+    ? Math.round(
+        selectedSkills.reduce((sum, s) => sum + s.riskScore * s.weight, 0) /
+        selectedSkills.reduce((sum, s) => sum + s.weight, 0)
+      )
     : 0;
 
   const sorted = [...selectedSkills].sort((a, b) => a.riskScore - b.riskScore);
@@ -62,13 +97,39 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
     score: s.riskScore,
   }));
 
+  const barData = selectedSkills.map(s => ({
+    name: s.name.length > 20 ? s.name.slice(0, 19) + '…' : s.name,
+    score: s.riskScore,
+    color: getRiskLabel(s.riskScore).cssVar,
+  }));
+
   const handleCalculate = () => {
     if (selectedSkills.length === 0) return;
     setShowResults(true);
-    dispatch({ type: 'SET_SKILL_RISK', score: avgScore, skills: selectedSkills, breakdown: selectedSkills });
+    dispatch({ type: 'SET_SKILL_RISK', score: weightedScore, skills: selectedSkills, breakdown: selectedSkills });
   };
 
-  const riskInfo = getRiskLabel(avgScore);
+  const riskInfo = getRiskLabel(weightedScore);
+
+  const weightBtn = (id: number, w: 0.5 | 1 | 2, label: string, current: 0.5 | 1 | 2) => (
+    <button
+      key={w}
+      onClick={() => setWeight(id, w)}
+      style={{
+        background: current === w ? 'rgba(0,245,255,0.15)' : 'transparent',
+        border: `1px solid ${current === w ? 'var(--cyan)' : 'var(--border)'}`,
+        color: current === w ? 'var(--cyan)' : 'var(--text2)',
+        borderRadius: 4,
+        padding: '2px 8px',
+        fontFamily: 'var(--mono)',
+        fontSize: '0.65rem',
+        cursor: 'pointer',
+        transition: 'all 0.12s',
+      }}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div style={{ padding: '40px 0', maxWidth: 900, margin: '0 auto' }}>
@@ -80,11 +141,10 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
           </h2>
         </div>
         <p style={{ color: 'var(--text2)', fontSize: '0.9rem', marginLeft: 16 }}>
-          Add your skills to see how each one scores against current AI capability. Up to {MAX_SKILLS} skills.
+          Add your skills to see how each one scores against 2026 AI capability. Up to {MAX_SKILLS} skills.
         </p>
       </div>
 
-      {/* Search & Add Skills */}
       <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: 12, padding: 24, marginBottom: 24 }}>
         <label style={{ display: 'block', fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
           Search Skills ({selectedSkills.length}/{MAX_SKILLS} added)
@@ -125,7 +185,6 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
           )}
         </div>
 
-        {/* Custom skill input */}
         <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
           <input
             type="text"
@@ -139,35 +198,43 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
             Add
           </button>
         </div>
+        {customSkill && (
+          <div style={{ marginTop: 6, fontSize: '0.75rem', color: 'var(--text2)' }}>
+            Smart default: <span style={{ color: 'var(--cyan)', fontFamily: 'var(--mono)' }}>{getSmartRiskScore(customSkill, state.industry)}</span> risk score based on keyword analysis
+          </div>
+        )}
       </div>
 
-      {/* Selected Skills List */}
       {selectedSkills.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12, marginBottom: 24 }}>
           {selectedSkills.map(skill => {
             const { label, cssVar } = getRiskLabel(skill.riskScore);
             return (
-              <div key={skill.id} style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${cssVar}30`, borderRadius: 10, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ color: 'var(--text)', fontSize: '0.875rem', fontWeight: 500 }}>{skill.name}</div>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
-                    <span style={{ fontFamily: 'var(--mono)', fontSize: '1rem', color: cssVar, fontWeight: 700 }}>{skill.riskScore}</span>
-                    <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: 4, background: `${cssVar}15`, color: cssVar }}>{label}</span>
+              <div key={skill.id} style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${cssVar}30`, borderRadius: 10, padding: '12px 16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+                  <div>
+                    <div style={{ color: 'var(--text)', fontSize: '0.875rem', fontWeight: 500 }}>{skill.name}</div>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
+                      <span style={{ fontFamily: 'var(--mono)', fontSize: '1rem', color: cssVar, fontWeight: 700 }}>{skill.riskScore}</span>
+                      <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: 4, background: `${cssVar}15`, color: cssVar }}>{label}</span>
+                    </div>
                   </div>
+                  <button onClick={() => removeSkill(skill.id)} style={{ background: 'none', border: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: '1.1rem', padding: 4 }}>×</button>
                 </div>
-                <button onClick={() => removeSkill(skill.id)} style={{ background: 'none', border: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: '1.1rem', padding: 4 }}>×</button>
+                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.65rem', color: 'var(--text2)', marginRight: 4 }}>Weight:</span>
+                  {([0.5, 1, 2] as const).map(w => weightBtn(skill.id, w, w === 0.5 ? '½×' : w === 1 ? '1×' : '2×', skill.weight))}
+                </div>
               </div>
             );
           })}
         </div>
       )}
 
-      {/* Calculate Button */}
       {selectedSkills.length > 0 && !showResults && (
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <button
             onClick={handleCalculate}
-            className="btn-primary"
             style={{ background: 'var(--cyan)', color: 'var(--bg)', border: 'none', borderRadius: 8, padding: '12px 32px', fontFamily: 'var(--mono)', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.08em' }}
           >
             Analyse My Skill Profile →
@@ -175,18 +242,24 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
         </div>
       )}
 
-      {/* Results */}
       {showResults && selectedSkills.length > 0 && (
         <div className="reveal">
-          {/* Overall Score */}
           <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: 12, padding: 28, marginBottom: 24, textAlign: 'center' }}>
-            <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>Average Skill Risk Score</div>
-            <div style={{ fontFamily: 'var(--mono)', fontSize: '4rem', fontWeight: 700, color: riskInfo.cssVar, lineHeight: 1 }}>{avgScore}</div>
-            <div style={{ fontSize: '0.85rem', padding: '4px 16px', borderRadius: 20, border: `1px solid ${riskInfo.cssVar}`, color: riskInfo.cssVar, display: 'inline-block', marginTop: 10 }}>{riskInfo.label}</div>
+            <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>
+              {hasCustomWeights ? 'Weighted' : 'Average'} Skill Risk Score
+            </div>
+            <div style={{ fontFamily: 'var(--mono)', fontSize: '4rem', fontWeight: 700, color: riskInfo.cssVar, lineHeight: 1 }}>{weightedScore}</div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', marginTop: 10 }}>
+              <div style={{ fontSize: '0.85rem', padding: '4px 16px', borderRadius: 20, border: `1px solid ${riskInfo.cssVar}`, color: riskInfo.cssVar, display: 'inline-block' }}>{riskInfo.label}</div>
+              {hasCustomWeights && (
+                <div style={{ fontSize: '0.7rem', padding: '4px 10px', borderRadius: 12, background: 'rgba(0,245,255,0.1)', border: '1px solid rgba(0,245,255,0.3)', color: 'var(--cyan)' }}>
+                  Weighted analysis
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Radar Chart */}
-          {selectedSkills.length >= 3 && (
+          {selectedSkills.length >= 3 ? (
             <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: 12, padding: 24, marginBottom: 24 }}>
               <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 }}>Skill Risk Radar</div>
               <ResponsiveContainer width="100%" height={320}>
@@ -198,31 +271,93 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
                 </RadarChart>
               </ResponsiveContainer>
             </div>
+          ) : (
+            <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: 12, padding: 24, marginBottom: 24 }}>
+              <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 }}>Skill Risk Breakdown</div>
+              <ResponsiveContainer width="100%" height={Math.max(80, selectedSkills.length * 52)}>
+                <BarChart data={barData} layout="vertical" margin={{ top: 5, right: 40, left: 10, bottom: 5 }}>
+                  <XAxis type="number" domain={[0, 100]} tick={{ fill: 'var(--text2)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} />
+                  <YAxis dataKey="name" type="category" width={140} tick={{ fill: 'var(--text2)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} />
+                  <Tooltip
+                    contentStyle={{ background: '#111128', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }}
+                    formatter={(val: any) => [`${val} risk score`, 'AI Risk']}
+                  />
+                  <Bar dataKey="score" radius={[0, 4, 4, 0]}>
+                    {barData.map((entry, index) => (
+                      <Cell key={index} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           )}
 
-          {/* Safe & At-Risk Breakdown */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, marginBottom: 24 }}>
             <div style={{ background: 'rgba(0,255,159,0.05)', border: '1px solid rgba(0,255,159,0.2)', borderRadius: 12, padding: 20 }}>
               <div style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--emerald)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>✓ Your Safest Skills</div>
-              {safest.map(s => (
-                <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                  <span style={{ color: 'var(--text)', fontSize: '0.85rem' }}>{s.name}</span>
-                  <span style={{ fontFamily: 'var(--mono)', fontSize: '0.85rem', color: 'var(--emerald)', fontWeight: 700 }}>{s.riskScore}</span>
-                </div>
-              ))}
+              {safest.map(s => {
+                const insight = SKILL_INSIGHTS_2026[s.name];
+                return (
+                  <div key={s.id} style={{ padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', marginBottom: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                      <span style={{ color: 'var(--text)', fontSize: '0.85rem', fontWeight: 500 }}>{s.name}</span>
+                      <span style={{ fontFamily: 'var(--mono)', fontSize: '0.85rem', color: 'var(--emerald)', fontWeight: 700 }}>{s.riskScore}</span>
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--emerald)' }}>{s.riskScore}% AI risk · strongly protected</div>
+                    {insight?.why_protected && <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.4 }}>{insight.why_protected}</div>}
+                    {insight?.action && <div style={{ fontSize: '0.72rem', color: 'var(--cyan)', marginTop: 4 }}>→ {insight.action}</div>}
+                    {insight?.source && <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', marginTop: 4 }}>Source: {insight.source}</div>}
+                  </div>
+                );
+              })}
             </div>
             <div style={{ background: 'rgba(255,71,87,0.05)', border: '1px solid rgba(255,71,87,0.2)', borderRadius: 12, padding: 20 }}>
               <div style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--red)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>⚠ Highest Risk Skills</div>
-              {riskiest.map(s => (
-                <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                  <span style={{ color: 'var(--text)', fontSize: '0.85rem' }}>{s.name}</span>
-                  <span style={{ fontFamily: 'var(--mono)', fontSize: '0.85rem', color: 'var(--red)', fontWeight: 700 }}>{s.riskScore}</span>
-                </div>
-              ))}
+              {riskiest.map(s => {
+                const insight = SKILL_INSIGHTS_2026[s.name];
+                const aiTools = SKILL_AI_TOOLS[s.name];
+                return (
+                  <div key={s.id} style={{ padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', marginBottom: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                      <span style={{ color: 'var(--text)', fontSize: '0.85rem', fontWeight: 500 }}>{s.name}</span>
+                      <span style={{ fontFamily: 'var(--mono)', fontSize: '0.85rem', color: 'var(--red)', fontWeight: 700 }}>{s.riskScore}</span>
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--red)' }}>{s.riskScore}% AI risk · 2026</div>
+                    {insight?.threat && <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.4 }}>{insight.threat}</div>}
+                    {aiTools && (
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
+                        {aiTools.map(tool => (
+                          <span key={tool} style={{ fontSize: '0.62rem', padding: '2px 7px', borderRadius: 4, background: 'rgba(255,255,255,0.08)', color: 'var(--text2)', border: '1px solid rgba(255,255,255,0.12)' }}>{tool}</span>
+                        ))}
+                      </div>
+                    )}
+                    {insight?.pivot && <div style={{ fontSize: '0.72rem', color: 'var(--cyan)', marginTop: 4 }}>→ {insight.pivot}</div>}
+                    {insight?.source && <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', marginTop: 4 }}>Source: {insight.source}</div>}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          {/* CTAs */}
+          <div style={{ marginBottom: 24 }}>
+            <button
+              onClick={() => setShowSources(v => !v)}
+              style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 6, padding: '6px 14px', fontFamily: 'var(--mono)', fontSize: '0.7rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em' }}
+            >
+              {showSources ? '▲ Hide' : '▼ Show'} 2026 Research Sources
+            </button>
+            {showSources && (
+              <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {RESEARCH_SOURCES_2026.map((src, i) => (
+                  <div key={i} style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)', borderRadius: 8 }}>
+                    <a href={src.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--cyan)', fontSize: '0.8rem', fontWeight: 500 }}>{src.name}</a>
+                    <div style={{ color: 'var(--text2)', fontSize: '0.75rem', marginTop: 4 }}>{src.key_finding}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <button
               onClick={() => onNavigate?.('roadmap')}

@@ -1,19 +1,18 @@
 import { useState } from 'react';
 import { useHumanProof } from '../context/HumanProofContext';
 import { getRiskLabel } from '../utils/riskCalculations';
-import { getCoursesForSkill, Course } from '../data/courseDatabase';
+import { getCoursesForSkill, getJobRoleRoadmap, getDifficultyDots, Course, RoadmapPhase } from '../data/courseDatabase';
 
-const weekPlan = [
-  { week: 'Weeks 1–2', focus: 'Audit & baseline', desc: 'Assess your current skill level in each target area. Complete the pre-course assessments.' },
-  { week: 'Weeks 3–6', focus: 'Course 1 deep-dive', desc: 'Focus on your highest-risk skill. 3–4 hours per week. Take notes and apply concepts.' },
-  { week: 'Weeks 7–10', focus: 'Course 2 parallel', desc: 'Start second skill course. Overlap with practical application projects at work.' },
-  { week: 'Weeks 11–12', focus: 'Course 3 & integration', desc: 'Complete third course. Build one portfolio piece that showcases all three skills.' },
-  { week: 'Week 13 (Final)', focus: 'Reassess & share', desc: 'Re-run your skill assessment. Share your score card to show your growth.' },
-];
-
-export default function UpskillingRoadmap() {
+export default function UpskillingRoadmap({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   const { state } = useHumanProof();
   const [expandedSkill, setExpandedSkill] = useState<string | null>(null);
+  const [expandedPhase, setExpandedPhase] = useState<number | null>(0);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
+  };
 
   const topRiskySkills = [...state.skillBreakdown]
     .sort((a, b) => b.riskScore - a.riskScore)
@@ -25,14 +24,45 @@ export default function UpskillingRoadmap() {
     { id: 1003, name: 'Market research', category: 'Analytical', riskScore: 83, trend: 'rising' as const },
   ];
 
-  const skillsToShow = topRiskySkills.length >= 1 ? topRiskySkills : fallbackSkills;
+  const isUsingFallback = topRiskySkills.length === 0;
+  const skillsToShow = isUsingFallback ? fallbackSkills : topRiskySkills;
+
   const totalHours = skillsToShow.reduce((sum, s) => {
     const courses = getCoursesForSkill(s.name);
     return sum + courses.reduce((acc, c) => acc + parseInt(c.duration), 0);
   }, 0);
 
+  const jobRoleRoadmap = getJobRoleRoadmap(state.jobId || state.jobTitle);
+  const currentRoadmap: RoadmapPhase[] | null = jobRoleRoadmap;
+  const score = state.skillRiskScore ?? state.jobRiskScore;
+
+  const handleStartWeek1 = () => {
+    const startDate = new Date();
+    const weekGoals = currentRoadmap ? currentRoadmap[0].milestones : skillsToShow.slice(0, 1).map(s => `Start upskilling in ${s.name}`);
+    localStorage.setItem('hp_roadmap_start', JSON.stringify({
+      startDate,
+      weekGoals,
+      jobId: state.jobId || state.jobTitle,
+      score,
+    }));
+    showToast('Week 1 goals saved! Check back in 7 days to track progress.');
+  };
+
   return (
-    <div style={{ padding: '40px 0', maxWidth: 900, margin: '0 auto' }}>
+    <div style={{ padding: '40px 0', maxWidth: 900, margin: '0 auto', position: 'relative' }}>
+      {toast && (
+        <div style={{
+          position: 'fixed', top: 24, right: 24, zIndex: 1000,
+          background: '#1a2a1a', border: '1px solid var(--emerald)',
+          borderRadius: 10, padding: '12px 20px',
+          color: 'var(--emerald)', fontFamily: 'var(--mono)', fontSize: '0.85rem',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
+          maxWidth: 360,
+        }}>
+          ✓ {toast}
+        </div>
+      )}
+
       <div className="reveal" style={{ marginBottom: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
           <div style={{ width: 4, height: 32, background: 'var(--yellow)', borderRadius: 2 }} />
@@ -41,104 +71,177 @@ export default function UpskillingRoadmap() {
           </h2>
         </div>
         <p style={{ color: 'var(--text2)', fontSize: '0.9rem', marginLeft: 16 }}>
-          Personalised plan targeting your {skillsToShow.length} highest-risk skills.
-          Total estimated time: <strong style={{ color: 'var(--text)' }}>{totalHours} hours</strong>.
+          {jobRoleRoadmap
+            ? `Role-specific roadmap for your position. Total estimated time: ${currentRoadmap?.reduce((t, p) => t + p.courses.reduce((a, c) => a + parseInt(c.duration), 0), 0) || 0} hours.`
+            : `Personalised plan targeting your ${skillsToShow.length} highest-risk skills. Total estimated time: ${totalHours} hours.`
+          }
         </p>
       </div>
 
-      {/* Skill Cards */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 36 }}>
-        {skillsToShow.map((skill, i) => {
-          const { label, cssVar } = getRiskLabel(skill.riskScore);
-          const courses = getCoursesForSkill(skill.name);
-          const isExpanded = expandedSkill === skill.name;
+      {isUsingFallback && (
+        <div style={{
+          padding: '14px 18px',
+          border: '1px solid rgba(251,191,36,0.3)',
+          borderRadius: 10,
+          background: 'rgba(251,191,36,0.08)',
+          color: '#FCD34D',
+          fontSize: '0.875rem',
+          marginBottom: 24,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+        }}>
+          <span>⚠ Your roadmap is using example skills.</span>
+          <button
+            onClick={() => onNavigate?.('skill-risk')}
+            style={{ background: 'none', border: '1px solid rgba(251,191,36,0.5)', color: '#FCD34D', borderRadius: 6, padding: '4px 12px', fontFamily: 'var(--mono)', fontSize: '0.75rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em' }}
+          >
+            Skill Risk Calculator →
+          </button>
+          <span style={{ color: 'rgba(251,191,36,0.7)', fontSize: '0.8rem' }}>for a fully personalised plan.</span>
+        </div>
+      )}
 
-          return (
-            <div key={skill.id} style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${cssVar}40`, borderRadius: 12, overflow: 'hidden' }}>
-              {/* Card Header */}
-              <div
-                onClick={() => setExpandedSkill(isExpanded ? null : skill.name)}
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 24px', cursor: 'pointer' }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                  <div style={{ width: 32, height: 32, borderRadius: 8, background: `${cssVar}20`, border: `1px solid ${cssVar}40`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--mono)', fontSize: '0.8rem', color: cssVar, fontWeight: 700 }}>{i + 1}</div>
-                  <div>
-                    <div style={{ color: 'var(--text)', fontWeight: 600, fontSize: '1rem' }}>{skill.name}</div>
-                    <div style={{ color: 'var(--text2)', fontSize: '0.8rem', marginTop: 2 }}>{skill.category} · {courses.length} courses available</div>
+      {jobRoleRoadmap && (
+        <div style={{ marginBottom: 36 }}>
+          <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--yellow)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 }}>Role-Specific Roadmap</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {jobRoleRoadmap.map((phase, pi) => {
+              const isOpen = expandedPhase === pi;
+              return (
+                <div key={pi} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(251,191,36,0.2)', borderRadius: 12, overflow: 'hidden' }}>
+                  <div
+                    onClick={() => setExpandedPhase(isOpen ? null : pi)}
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', cursor: 'pointer' }}
+                  >
+                    <div>
+                      <div style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--yellow)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>{phase.phase} · {phase.weeks}</div>
+                      <div style={{ color: 'var(--text)', fontWeight: 600 }}>{phase.focus}</div>
+                    </div>
+                    <div style={{ color: 'var(--text2)', transition: 'transform 0.2s', transform: isOpen ? 'rotate(180deg)' : 'rotate(0)' }}>▾</div>
+                  </div>
+                  {isOpen && (
+                    <div style={{ padding: '0 20px 20px', borderTop: '1px solid rgba(251,191,36,0.1)' }}>
+                      <div style={{ paddingTop: 16, marginBottom: 12 }}>
+                        <div style={{ fontFamily: 'var(--mono)', fontSize: '0.65rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Week Goals</div>
+                        {phase.milestones.map((m, mi) => (
+                          <div key={mi} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6 }}>
+                            <span style={{ color: 'var(--yellow)', marginTop: 2 }}>◇</span>
+                            <span style={{ color: 'var(--text2)', fontSize: '0.8rem' }}>{m}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {phase.courses.map((course: Course, ci: number) => (
+                          <div key={ci} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 10, padding: '14px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+                            <div style={{ flex: 1, minWidth: 200 }}>
+                              <div style={{ color: 'var(--text)', fontWeight: 600, fontSize: '0.9rem', marginBottom: 4 }}>{course.title}</div>
+                              <div style={{ color: 'var(--text2)', fontSize: '0.8rem', marginBottom: 6 }}>{course.description}</div>
+                              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                                <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>📚 {course.provider}</span>
+                                <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>⏱ {course.duration}</span>
+                                <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--emerald)' }}>↑ {course.skillImpact}</span>
+                                {course.difficulty && (
+                                  <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)', letterSpacing: '0.05em' }} title={course.difficulty}>
+                                    {getDifficultyDots(course.difficulty)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
+                              <div style={{ fontFamily: 'var(--mono)', fontSize: '1rem', color: 'var(--text)', fontWeight: 600 }}>{course.price}</div>
+                              <a href={course.affiliateUrl} target="_blank" rel="noopener noreferrer" style={{ background: 'var(--violet)', color: 'white', textDecoration: 'none', borderRadius: 6, padding: '6px 14px', fontFamily: 'var(--mono)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                                Enrol →
+                              </a>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {!jobRoleRoadmap && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 36 }}>
+          {skillsToShow.map((skill, i) => {
+            const { label, cssVar } = getRiskLabel(skill.riskScore);
+            const courses = getCoursesForSkill(skill.name);
+            const isExpanded = expandedSkill === skill.name;
+
+            return (
+              <div key={skill.id} style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${cssVar}40`, borderRadius: 12, overflow: 'hidden' }}>
+                <div
+                  onClick={() => setExpandedSkill(isExpanded ? null : skill.name)}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 24px', cursor: 'pointer' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                    <div style={{ width: 32, height: 32, borderRadius: 8, background: `${cssVar}20`, border: `1px solid ${cssVar}40`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--mono)', fontSize: '0.8rem', color: cssVar, fontWeight: 700 }}>{i + 1}</div>
+                    <div>
+                      <div style={{ color: 'var(--text)', fontWeight: 600, fontSize: '1rem' }}>{skill.name}</div>
+                      <div style={{ color: 'var(--text2)', fontSize: '0.8rem', marginTop: 2 }}>{skill.category} · {courses.length} courses available</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontFamily: 'var(--mono)', fontSize: '1.4rem', fontWeight: 700, color: cssVar }}>{skill.riskScore}</div>
+                      <div style={{ fontSize: '0.7rem', color: cssVar }}>{label}</div>
+                    </div>
+                    <div style={{ color: 'var(--text2)', fontSize: '1.2rem', transition: 'transform 0.2s', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0)' }}>▾</div>
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontFamily: 'var(--mono)', fontSize: '1.4rem', fontWeight: 700, color: cssVar }}>{skill.riskScore}</div>
-                    <div style={{ fontSize: '0.7rem', color: cssVar }}>{label}</div>
-                  </div>
-                  <div style={{ color: 'var(--text2)', fontSize: '1.2rem', transition: 'transform 0.2s', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0)' }}>▾</div>
-                </div>
-              </div>
 
-              {/* Course Expansion */}
-              {isExpanded && (
-                <div style={{ borderTop: `1px solid ${cssVar}20`, padding: '0 24px 24px' }}>
-                  <div style={{ paddingTop: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {courses.map((course: Course, ci: number) => (
-                      <div key={ci} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 10, padding: '16px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
-                        <div style={{ flex: 1, minWidth: 200 }}>
-                          <div style={{ color: 'var(--text)', fontWeight: 600, fontSize: '0.9rem', marginBottom: 4 }}>{course.title}</div>
-                          <div style={{ color: 'var(--text2)', fontSize: '0.8rem', marginBottom: 6 }}>{course.description}</div>
-                          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                            <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>📚 {course.provider}</span>
-                            <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>⏱ {course.duration}</span>
-                            <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--emerald)' }}>↑ {course.skillImpact}</span>
+                {isExpanded && (
+                  <div style={{ borderTop: `1px solid ${cssVar}20`, padding: '0 24px 24px' }}>
+                    <div style={{ paddingTop: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      {courses.map((course: Course, ci: number) => (
+                        <div key={ci} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 10, padding: '16px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+                          <div style={{ flex: 1, minWidth: 200 }}>
+                            <div style={{ color: 'var(--text)', fontWeight: 600, fontSize: '0.9rem', marginBottom: 4 }}>{course.title}</div>
+                            <div style={{ color: 'var(--text2)', fontSize: '0.8rem', marginBottom: 6 }}>{course.description}</div>
+                            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                              <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>📚 {course.provider}</span>
+                              <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)' }}>⏱ {course.duration}</span>
+                              <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--emerald)' }}>↑ {course.skillImpact}</span>
+                              {course.difficulty && (
+                                <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--text2)', letterSpacing: '0.05em' }} title={course.difficulty}>
+                                  {getDifficultyDots(course.difficulty)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
+                            <div style={{ fontFamily: 'var(--mono)', fontSize: '1rem', color: 'var(--text)', fontWeight: 600 }}>{course.price}</div>
+                            <a href={course.affiliateUrl} target="_blank" rel="noopener noreferrer" style={{ background: 'var(--violet)', color: 'white', textDecoration: 'none', borderRadius: 6, padding: '6px 14px', fontFamily: 'var(--mono)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                              Enrol →
+                            </a>
                           </div>
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
-                          <div style={{ fontFamily: 'var(--mono)', fontSize: '1rem', color: 'var(--text)', fontWeight: 600 }}>{course.price}</div>
-                          <a
-                            href={course.affiliateUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ background: 'var(--violet)', color: 'white', textDecoration: 'none', borderRadius: 6, padding: '6px 14px', fontFamily: 'var(--mono)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}
-                          >
-                            Enrol →
-                          </a>
-                        </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* 90-Day Timeline */}
-      <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: 12, padding: 24, marginBottom: 24 }}>
-        <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--yellow)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 20 }}>Week-by-Week 90-Day Plan</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-          {weekPlan.map((item, i) => (
-            <div key={i} style={{ display: 'flex', gap: 16, paddingBottom: i < weekPlan.length - 1 ? 20 : 0, position: 'relative' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, width: 24 }}>
-                <div style={{ width: 12, height: 12, borderRadius: '50%', background: i === 0 ? 'var(--yellow)' : 'rgba(255,255,255,0.15)', border: '2px solid var(--border2)', flexShrink: 0, marginTop: 4 }} />
-                {i < weekPlan.length - 1 && <div style={{ width: 1, flex: 1, background: 'rgba(255,255,255,0.08)', marginTop: 4 }} />}
+                )}
               </div>
-              <div style={{ paddingBottom: i < weekPlan.length - 1 ? 4 : 0 }}>
-                <div style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--yellow)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 2 }}>{item.week}</div>
-                <div style={{ color: 'var(--text)', fontSize: '0.875rem', fontWeight: 500, marginBottom: 4 }}>{item.focus}</div>
-                <div style={{ color: 'var(--text2)', fontSize: '0.8rem', lineHeight: 1.5 }}>{item.desc}</div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
-      </div>
+      )}
 
       <div style={{ textAlign: 'center' }}>
         <button
-          onClick={() => alert('Week 1 plan started! Check your email for your first assignment.')}
+          onClick={handleStartWeek1}
           style={{ background: 'var(--yellow)', color: '#000', border: 'none', borderRadius: 8, padding: '12px 32px', fontFamily: 'var(--mono)', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.08em' }}
         >
           Start Week 1 →
         </button>
+        <div style={{ marginTop: 10, fontSize: '0.75rem', color: 'var(--text2)' }}>
+          Saves your Week 1 goals locally. Check back in 7 days.
+        </div>
       </div>
     </div>
   );
