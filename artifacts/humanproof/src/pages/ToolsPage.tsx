@@ -9,6 +9,7 @@ import ScoreDriftTracker, { ScoreDriftBanner } from '../components/ScoreDriftTra
 import HumanEdgeJournal from '../components/HumanEdgeJournal';
 import DigestSignup from '../components/DigestSignup';
 import { useHumanProof } from '../context/HumanProofContext';
+import { getScoreDrift } from '../utils/scoreStorage';
 
 type Tab = 'job-risk' | 'skill-risk' | 'human-index' | 'roadmap' | 'journal' | 'progress';
 
@@ -28,7 +29,7 @@ function MissingDependenciesBanner({ state, navigate }: { state: any; navigate: 
   if (state.jobRiskScore === null) {
     missing.push({ label: 'Job Risk Score', tab: 'job-risk', description: 'Required for personalised forecasts and roadmap accuracy' });
   }
-  if (state.skillRiskScore === null && state.skillBreakdown?.length === 0) {
+  if (state.skillRiskScore === null || state.skillBreakdown?.length === 0) {
     missing.push({ label: 'Skill Risk Score', tab: 'skill-risk', description: 'Required for your personalised upskilling roadmap' });
   }
   if (state.humanScore === null) {
@@ -120,6 +121,16 @@ export default function ToolsPage() {
   };
 
   const isDriftDismissed = dismissedDriftTabs.has(activeTab);
+
+  // Only show drift banner on the tab relevant to the drift source
+  // e.g. a job risk drift should not appear on the Human Index tab
+  const latestDrift = getScoreDrift();
+  const TAB_DRIFT_SOURCE: Partial<Record<Tab, string>> = {
+    'job-risk': 'job', 'skill-risk': 'skill', 'human-index': 'human-index',
+  };
+  const driftRelevantForTab = !latestDrift ||
+    activeTab === 'progress' ||
+    TAB_DRIFT_SOURCE[activeTab] === latestDrift.source;
 
   const { jobRiskScore, skillRiskScore, humanScore } = state;
 
@@ -226,8 +237,8 @@ export default function ToolsPage() {
 
       {/* Section 7.2 — Responsive content area */}
       <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 16px 80px' }}>
-        {/* Section 6.3 — Per-tab drift banner with per-tab dismiss */}
-        {!isDriftDismissed && (
+        {/* Section 6.3 — Per-tab drift banner: only shown on tabs relevant to the drift source */}
+        {!isDriftDismissed && driftRelevantForTab && (
           <div style={{ marginTop: 24 }}>
             <ScoreDriftBanner onDismiss={dismissDriftForTab} />
           </div>

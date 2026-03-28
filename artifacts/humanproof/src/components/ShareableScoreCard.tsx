@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { useHumanProof } from '../context/HumanProofContext';
-import { getRiskLabel, getPercentileStatement } from '../utils/riskCalculations';
+import { getPercentileStatement } from '../utils/riskCalculations';
 
 const cardYear = `Q${Math.ceil((new Date().getMonth() + 1) / 3)} ${new Date().getFullYear()}`;
 
@@ -24,7 +24,6 @@ export default function ShareableScoreCard() {
     jobRiskScore != null ? 'Job Safety Score' :
     'HumanProof Score';
 
-  const riskInfo = getRiskLabel(100 - displayScore > 50 ? 100 - displayScore : displayScore);
   const percentile = getPercentileStatement(100 - displayScore);
 
   const safeCount = state.skillBreakdown.filter(s => s.riskScore < 40).length;

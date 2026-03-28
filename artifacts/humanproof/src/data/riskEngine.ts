@@ -383,13 +383,43 @@ export function calculateScore(
   const d2 = getD2(workType);
   const augVal = AUGMENTATION[workType] ?? AUGMENTATION.default;
 
-  // Section 1.5: Check for 2026 D3 replacement override
+  // Section 1.5: 2026 D3 replacement-rate overrides keyed directly by workType
+  // These supersede the calculated (100 - augVal) where fine-grained WEF/McKinsey data exists.
+  // Previously this lookup required a skillSlug arg that was never passed — now applied directly.
+  const WORK_TYPE_D3_OVERRIDE: Record<string, number> = {
+    // BPO / Admin — highest displacement in 2026 (WEF FoJ 2025, Oxford Future of Work 2025)
+    bpo_data_entry: 97, bpo_chat: 96, bpo_inbound: 91, bpo_email_support: 93,
+    bpo_outbound: 88, bpo_claims: 88, bpo_virtual: 89, bpo_tech_support: 85,
+    adm_data_entry: 95, adm_reception: 74, adm_exec: 72,
+    // Finance / Accounting (McKinsey State of AI 2025)
+    fin_payroll: 93, fin_account: 87, fin_reporting: 87, fin_tax: 90,
+    fin_credit: 88, fin_invest: 72,
+    // Content / Marketing (Reuters Institute, BCG AI at Work 2025)
+    cnt_seo_content: 87, cnt_email: 90, cnt_copy: 88, cnt_blog: 90,
+    cnt_social: 87, cnt_translation: 88, cnt_ghostwrite: 82, cnt_yt: 72,
+    cnt_ux_write: 76, cnt_tech_write: 74, cnt_script: 79,
+    mkt_seo: 80, mkt_sem: 74, mkt_social_ads: 71, mkt_growth: 68,
+    mkt_analytics: 73, mkt_email: 90,
+    // Legal (Stanford CodeX 2025)
+    leg_paralegal: 88, leg_compliance: 82,
+    // HR
+    hr_payroll: 88, hr_recruit: 70,
+    // Insurance (Deloitte Insurance AI 2025)
+    ins_claims: 83, ins_underwrite: 85, ins_admin: 87,
+    // Healthcare
+    hc_medical_coding: 95, hc_radiology: 91, hc_tele: 74,
+    // QA / Testing
+    qa_manual: 91, qa_auto: 80, qa_perf: 76,
+    // Software — code-gen acceleration (GitHub Copilot Productivity Study 2025)
+    sw_testing: 80, sw_api: 82, sw_db: 72,
+    // Logistics / Retail
+    log_warehouse: 91, ret_floor: 78,
+    // Travel
+    trav_agent: 89,
+  };
   let d3 = 100 - augVal;
-  if (skillSlug) {
-    const overrideKey = `${industryKey}-${skillSlug}`;
-    const override = REPLACEMENT_2026_OVERRIDES[overrideKey];
-    if (override !== undefined) d3 = override;
-  }
+  const workTypeD3Override = WORK_TYPE_D3_OVERRIDE[workType];
+  if (workTypeD3Override !== undefined) d3 = workTypeD3Override;
 
   const d4 = getExpRisk(workType, exp);
   const d5 = getCountryRisk(countryKey);

@@ -17,19 +17,16 @@ export interface ScoreEntry {
   plotScore: number;
   source: 'job' | 'skill' | 'human-index';
   timestamp: number;
-  dataVersion: string;   // Section 8.1 — data version tag for calibration tracking
-  appVersion: string;    // Section 8.1 — app version
+  dataVersion: string;
+  appVersion: string;
 }
 
 const DATA_VERSION = '2026.1';
 
 function getPlotScore(rawScore: number, source: 'job' | 'skill' | 'human-index'): number {
-  // plotScore inversion: human-index used directly, risk scores inverted
-  // Higher plotScore ALWAYS means more AI-resilient, regardless of source
   return source === 'human-index' ? rawScore : 100 - rawScore;
 }
 
-// Deduplication thresholds per source type
 const DEDUP_THRESHOLD: Record<'job' | 'skill' | 'human-index', number> = {
   'human-index': 8,
   'job': 4,
@@ -52,56 +49,71 @@ function shouldSaveScore(
 }
 
 export const saveScore = (score: number, source: 'job' | 'skill' | 'human-index') => {
-  const history = JSON.parse(localStorage.getItem('hp_score_history') || '[]') as ScoreEntry[];
-  if (!shouldSaveScore(score, source, history)) return;
-  // Section 8.1 — tag each entry with data version for future recalibration identification
-  const entry: ScoreEntry = {
-    score,
-    plotScore: getPlotScore(score, source),
-    source,
-    timestamp: Date.now(),
-    dataVersion: DATA_VERSION,
-    appVersion: (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_APP_VERSION) || '1.0',
-  };
-  history.push(entry);
-  localStorage.setItem('hp_score_history', JSON.stringify(history));
+  try {
+    const history = JSON.parse(localStorage.getItem('hp_score_history') || '[]') as ScoreEntry[];
+    if (!shouldSaveScore(score, source, history)) return;
+    const entry: ScoreEntry = {
+      score,
+      plotScore: getPlotScore(score, source),
+      source,
+      timestamp: Date.now(),
+      dataVersion: DATA_VERSION,
+      appVersion: (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_APP_VERSION) || '1.0',
+    };
+    history.push(entry);
+    localStorage.setItem('hp_score_history', JSON.stringify(history));
+  } catch (err) {
+    console.warn('[HumanProof] Failed to save score to localStorage:', err);
+  }
 };
 
 export const getScoreHistory = (): ScoreEntry[] => {
-  const raw = JSON.parse(localStorage.getItem('hp_score_history') || '[]') as any[];
-  return raw.map(e => ({
-    score: e.score ?? 0,
-    plotScore: e.plotScore ?? (e.source === 'human-index' ? e.score : 100 - (e.score ?? 0)),
-    source: e.source,
-    timestamp: typeof e.timestamp === 'number' ? e.timestamp : new Date(e.timestamp).getTime(),
-    dataVersion: e.dataVersion || '2025.0',
-    appVersion: e.appVersion || '1.0',
-  }));
+  try {
+    const raw = JSON.parse(localStorage.getItem('hp_score_history') || '[]') as any[];
+    return raw.map(e => ({
+      score: e.score ?? 0,
+      plotScore: e.plotScore ?? (e.source === 'human-index' ? e.score : 100 - (e.score ?? 0)),
+      source: e.source,
+      timestamp: typeof e.timestamp === 'number' ? e.timestamp : new Date(e.timestamp).getTime(),
+      dataVersion: e.dataVersion || '2025.0',
+      appVersion: e.appVersion || '1.0',
+    }));
+  } catch (err) {
+    console.warn('[HumanProof] Failed to read score history from localStorage:', err);
+    return [];
+  }
 };
 
 export interface DriftResult {
   change: number;
   direction: 'up' | 'down';
-  previousDate: string;
+  previousDate: number;  // stored as timestamp for reliable formatting
   latest: number;
   previous: number;
+  source: 'job' | 'skill' | 'human-index';
 }
 
-// Section 6.2 — Time-weighted drift thresholds
-// Base thresholds are calibrated to each score type's range
-// Multiplied by time factor: recent drift is more significant, old drift less so
+// Section 6.2 — Time-weighted drift thresholds, within same source only
+// Cross-source comparisons (e.g. job risk → human index) are explicitly excluded
+// to avoid meaningless drift numbers between incompatible score types.
 export const getScoreDrift = (): DriftResult | null => {
   const history = getScoreHistory();
   if (history.length < 2) return null;
 
   const latest = history[history.length - 1];
-  const previous = history[history.length - 2];
-  const change = Math.abs(latest.plotScore - previous.plotScore);
 
+  // Only compare to a previous entry of the SAME source — cross-source drift is misleading
+  const previousSameSource = [...history]
+    .slice(0, history.length - 1)
+    .reverse()
+    .find(e => e.source === latest.source);
+
+  if (!previousSameSource) return null;
+  const previous = previousSameSource;
+
+  const change = Math.abs(latest.plotScore - previous.plotScore);
   const baseThreshold = ({ 'job': 4, 'skill': 6, 'human-index': 8 } as Record<string, number>)[latest.source] ?? 5;
   const ageHours = (Date.now() - previous.timestamp) / 3600000;
-  // Recent drift (< 24h) is more sensitive (lower threshold × 0.75)
-  // Old drift (> 7 days) is less sensitive (higher threshold × 1.25)
   const timeMultiplier = ageHours < 24 ? 0.75 : ageHours > 168 ? 1.25 : 1.0;
   const threshold = baseThreshold * timeMultiplier;
 
@@ -110,22 +122,10 @@ export const getScoreDrift = (): DriftResult | null => {
   return {
     change,
     direction: latest.plotScore > previous.plotScore ? 'up' : 'down',
-    previousDate: new Date(previous.timestamp).toLocaleDateString(),
+    previousDate: previous.timestamp,  // store raw timestamp — format at render time
     latest: latest.score,
     previous: previous.score,
-  };
-};
-
-// Legacy getScoreDrift return shape (kept for backward compat with banner)
-export const getScoreDriftLegacy = () => {
-  const drift = getScoreDrift();
-  if (!drift) return null;
-  return {
-    change: drift.direction === 'up' ? drift.change : -drift.change,
-    direction: drift.direction === 'up' ? 'increased' : 'decreased',
-    previousDate: new Date(drift.previousDate).getTime(),
-    latest: drift.latest,
-    previous: drift.previous,
+    source: latest.source,
   };
 };
 

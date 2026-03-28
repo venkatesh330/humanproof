@@ -138,9 +138,19 @@ export default function UpskillingRoadmap({ onNavigate }: { onNavigate?: (tab: s
   const isUsingFallback = topRiskySkills.length === 0;
   const skillsToShow = isUsingFallback ? industryFallback : topRiskySkills;
 
+  // Parse duration strings like "4 hours", "1.5 hours", "45 minutes" into fractional hours
+  function parseDurationHours(duration: string): number {
+    const hrMatch = duration.match(/(\d+(?:\.\d+)?)\s*h/i);
+    if (hrMatch) return parseFloat(hrMatch[1]);
+    const minMatch = duration.match(/(\d+)\s*min/i);
+    if (minMatch) return Math.round(parseFloat(minMatch[1]) / 6) / 10;  // round to 1dp hours
+    const num = parseFloat(duration);
+    return isNaN(num) ? 0 : num;
+  }
+
   const totalHours = skillsToShow.reduce((sum, s) => {
     const courses = getCoursesForSkill(s.name);
-    return sum + courses.reduce((acc, c) => acc + parseInt(c.duration), 0);
+    return sum + courses.reduce((acc, c) => acc + parseDurationHours(c.duration), 0);
   }, 0);
 
   const jobRoleRoadmap = getJobRoleRoadmap(state.jobId || state.jobTitle);
@@ -194,7 +204,7 @@ export default function UpskillingRoadmap({ onNavigate }: { onNavigate?: (tab: s
         </div>
         <p style={{ color: 'var(--text2)', fontSize: '0.9rem', marginLeft: 16 }}>
           {jobRoleRoadmap
-            ? `Role-specific roadmap for your position. Total estimated time: ${currentRoadmap?.reduce((t, p) => t + p.courses.reduce((a, c) => a + parseInt(c.duration), 0), 0) || 0} hours.`
+            ? `Role-specific roadmap for your position. Total estimated time: ${currentRoadmap?.reduce((t, p) => t + p.courses.reduce((a, c) => a + parseDurationHours(c.duration), 0), 0) || 0} hours.`
             : `Personalised plan targeting your ${skillsToShow.length} highest-risk skills. Total estimated time: ${totalHours} hours.`
           }
         </p>
