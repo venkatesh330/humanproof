@@ -463,17 +463,18 @@ export default function App() {
         </div>
         <ul className={`nav-links${mobileOpen ? ' mobile-open' : ''}`}>
           {navLinks.map(n => (
-            <li key={n.key}>
+            <li key={n.key} className={currentPage === n.key ? 'nav-item-active' : ''}>
               <a
-                className={currentPage === n.key ? 'active' : ''}
+                className={`magnetic ${currentPage === n.key ? 'active' : ''}`}
                 onClick={() => navigate(n.key)}
               >
                 {n.label}
+                {currentPage === n.key && <span className="nav-active-pill" />}
               </a>
             </li>
           ))}
         </ul>
-        <button className="nav-cta magnetic" onClick={() => navigate('calculator')}>
+        <button className="nav-cta holo-badge magnetic" onClick={() => navigate('calculator')}>
           Check My Risk
         </button>
         <div className="nav-hamburger" onClick={() => setMobileOpen(o => !o)}>
@@ -496,10 +497,11 @@ export default function App() {
         </div>
       </main>
 
-      <footer>
+      <footer className="footer-glass">
+        <div className="footer-gradient-sep" />
         <div className="footer-grid">
           <div className="footer-brand">
-            <h3>HumanProof</h3>
+            <div className="footer-logo">Human<span>Proof</span></div>
             <p>The most rigorous AI displacement intelligence platform. Built on 2026 research data. Updated quarterly. Free calculator, always.</p>
             <div className="footer-email-wrap">
               <input
@@ -514,6 +516,11 @@ export default function App() {
               <button className="footer-email-btn" onClick={handleSubscribe}>Subscribe</button>
             </div>
             <div className={`sub-msg${subMsgShow ? ' show' : ''}`} style={{ color: subMsgColor }}>{subMsg}</div>
+            <div className="footer-social">
+              <a className="footer-social-link magnetic" href="#" aria-label="Twitter/X">𝕏</a>
+              <a className="footer-social-link magnetic" href="#" aria-label="LinkedIn">in</a>
+              <a className="footer-social-link magnetic" href="#" aria-label="GitHub">⌥</a>
+            </div>
           </div>
           <div className="footer-col">
             <h4>Product</h4>
@@ -545,7 +552,7 @@ export default function App() {
         </div>
         <div className="footer-bottom">
           <p>© 2026 HumanProof. All rights reserved. Not financial or career advice.</p>
-          <p>Built on data from McKinsey · Goldman Sachs · WEF · OECD · Stanford HAI · MIT · BCG · Anthropic</p>
+          <p className="footer-sources">Built on data from McKinsey · Goldman Sachs · WEF · OECD · Stanford HAI · MIT · BCG · Anthropic</p>
         </div>
       </footer>
     </HumanProofProvider>
