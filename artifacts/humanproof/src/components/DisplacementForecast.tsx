@@ -3,46 +3,114 @@ import {
 } from 'recharts';
 import { useHumanProof } from '../context/HumanProofContext';
 
-const ROLE_DECAY_FACTORS: Record<string, { opt: number; base: number; pes: number }> = {
-  accountant: { opt: 0.9, base: 3.8, pes: 7.2 },
-  analyst:    { opt: 0.8, base: 3.2, pes: 6.5 },
-  designer:   { opt: 0.7, base: 3.5, pes: 6.8 },
-  hr:         { opt: 0.7, base: 2.8, pes: 5.5 },
-  swe:        { opt: 0.6, base: 2.5, pes: 5.0 },
-  marketing:  { opt: 0.8, base: 3.0, pes: 6.0 },
-  lawyer:     { opt: 0.5, base: 2.2, pes: 4.5 },
-  sales:      { opt: 0.5, base: 2.0, pes: 4.0 },
-  teacher:    { opt: 0.3, base: 1.2, pes: 2.5 },
-  doctor:     { opt: 0.2, base: 1.0, pes: 2.2 },
-  default:    { opt: 0.7, base: 2.8, pes: 5.5 },
+// Section 4.5 — 2026 calibrated annual risk decay factors
+// Format: { opt: optimistic, base: baseline, pes: pessimistic } — annual absolute risk point increase
+// Sources: WEF FoJ 2025, McKinsey State of AI 2025, Anthropic Economic Index 2025
+const ROLE_DECAY_FACTORS_2026: Record<string, { opt: number; base: number; pes: number }> = {
+  software_engineer: { opt: 4.0, base: 9.0, pes: 16.0 },   // GitHub Copilot → agentic coding
+  data_scientist:    { opt: 5.0, base: 10.0, pes: 18.0 },  // AutoML maturation
+  marketing:         { opt: 6.0, base: 12.0, pes: 20.0 },  // generative content explosion
+  finance_analyst:   { opt: 7.0, base: 14.0, pes: 22.0 },  // agentic trading + reporting
+  lawyer:            { opt: 3.0, base: 8.0, pes: 14.0 },   // Harvey AI, CoCounsel adoption
+  teacher:           { opt: 2.0, base: 5.0, pes: 10.0 },   // human pedagogy still essential
+  physician:         { opt: 1.0, base: 4.0, pes: 9.0 },    // diagnostic AI aiding not replacing
+  nurse:             { opt: 1.0, base: 3.0, pes: 7.0 },    // physical care irreplaceable
+  therapist:         { opt: 1.0, base: 2.0, pes: 5.0 },    // trust + human connection core
+  architect:         { opt: 2.0, base: 6.0, pes: 11.0 },   // AI design tools expanding
+  designer:          { opt: 5.0, base: 11.0, pes: 19.0 },  // generative design pressure
+  customer_service:  { opt: 9.0, base: 16.0, pes: 25.0 },  // agentic AI customer service
+  accountant:        { opt: 7.0, base: 13.0, pes: 21.0 },  // AI bookkeeping acceleration
+  researcher:        { opt: 3.0, base: 7.0, pes: 13.0 },   // AI literature review tools
+  social_worker:     { opt: 1.0, base: 2.0, pes: 4.0 },    // legally protected human role
+  hr:                { opt: 4.0, base: 9.0, pes: 15.0 },   // AI screening and HRIS
+  sales:             { opt: 3.0, base: 7.0, pes: 13.0 },   // AI handles tier-1 but complex deals need humans
+  project_manager:   { opt: 3.0, base: 8.0, pes: 14.0 },  // AI scheduling and reporting but governance is human
+  journalist:        { opt: 5.0, base: 11.0, pes: 18.0 },  // AI writing but investigative reporting protected
+  chef:              { opt: 1.0, base: 3.0, pes: 6.0 },    // embodied craft skill, highly protected
+  engineer:          { opt: 3.0, base: 7.0, pes: 12.0 },   // physical + judgment roles
+  generic:           { opt: 4.0, base: 9.0, pes: 16.0 },   // baseline
+  // Legacy keys (kept for backward compat with old deriveJobKey output)
+  swe:               { opt: 4.0, base: 9.0, pes: 16.0 },
+  analyst:           { opt: 5.0, base: 10.0, pes: 18.0 },
+  doctor:            { opt: 1.0, base: 4.0, pes: 9.0 },
 };
 
-const ROLE_RISK_THRESHOLD: Record<string, number> = {
-  accountant: 72, analyst: 68, designer: 65, hr: 60, swe: 65,
-  marketing: 68, lawyer: 55, sales: 58, teacher: 52, doctor: 48, default: 65,
+const ROLE_RISK_THRESHOLD_2026: Record<string, number> = {
+  software_engineer: 68, data_scientist: 70, marketing: 70, finance_analyst: 72,
+  lawyer: 58, teacher: 52, physician: 48, nurse: 44, therapist: 42,
+  architect: 62, designer: 66, customer_service: 75, accountant: 72,
+  researcher: 60, social_worker: 40, hr: 62, sales: 60, project_manager: 62,
+  journalist: 66, chef: 46, engineer: 58,
+  swe: 68, analyst: 68, doctor: 48, generic: 65, default: 65,
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  accountant: 'Accountant', analyst: 'Analyst', designer: 'Designer',
-  hr: 'HR Professional', swe: 'Software Engineer', marketing: 'Marketer',
-  lawyer: 'Lawyer', sales: 'Sales Professional', teacher: 'Teacher',
-  doctor: 'Doctor', default: 'Your Role',
+const ROLE_LABELS_2026: Record<string, string> = {
+  software_engineer: 'Software Engineer', data_scientist: 'Data Scientist',
+  marketing: 'Marketer', finance_analyst: 'Finance Analyst', lawyer: 'Lawyer',
+  teacher: 'Teacher', physician: 'Doctor/Physician', nurse: 'Nurse',
+  therapist: 'Therapist', architect: 'Architect', designer: 'Designer',
+  customer_service: 'Customer Service', accountant: 'Accountant',
+  researcher: 'Researcher', social_worker: 'Social Worker', hr: 'HR Professional',
+  sales: 'Sales Professional', project_manager: 'Project Manager',
+  journalist: 'Journalist', chef: 'Chef', engineer: 'Engineer',
+  swe: 'Software Engineer', analyst: 'Analyst', doctor: 'Doctor', generic: 'Your Role', default: 'Your Role',
 };
 
+// Section 4.2 — Expanded deriveJobKey to 30+ categories
 function deriveJobKey(title: string | null, jobId: string | null): string {
   const key = jobId || title || '';
   const t = key.toLowerCase();
-  if (t.includes('doctor') || t.includes('physician') || t.includes('surgeon')) return 'doctor';
-  if (t.includes('lawyer') || t.includes('attorney') || t.includes('legal') || t.includes('solicitor')) return 'lawyer';
-  if (t.includes('teacher') || t.includes('educator') || t.includes('professor')) return 'teacher';
-  if (t.includes('designer') || t.includes('design')) return 'designer';
-  if (t.includes('engineer') || t.includes('developer') || t.includes('programmer') || t.includes('software')) return 'swe';
-  if (t.includes('sales') || t.includes('account exec')) return 'sales';
-  if (t.includes('hr') || t.includes('human resource') || t.includes('people ops')) return 'hr';
-  if (t.includes('account') || t.includes('cfo') || t.includes('cpa') || t.includes('finance')) return 'accountant';
-  if (t.includes('analyst') || t.includes('analytics') || t.includes('data')) return 'analyst';
-  if (t.includes('market')) return 'marketing';
-  return 'default';
+  // Healthcare — clinical
+  if (/doctor|physician|surgeon|gp\b|consultant physician/.test(t)) return 'physician';
+  // Healthcare — nursing
+  if (/nurse|midwife|health visitor|district nurse/.test(t)) return 'nurse';
+  // Healthcare — therapy / mental health / social
+  if (/therapist|counsellor|counselor|psychologist|psychiatrist|social worker/.test(t)) return 'therapist';
+  // Legal
+  if (/lawyer|solicitor|barrister|attorney|paralegal|counsel/.test(t)) return 'lawyer';
+  // Education
+  if (/teacher|lecturer|professor|tutor|educator|teaching assistant/.test(t)) return 'teacher';
+  // Finance — accounting
+  if (/accountant|auditor|bookkeeper|cpa|chartered accountant|comptroller/.test(t)) return 'accountant';
+  // Finance — advisory
+  if (/financial advisor|wealth manager|financial planner|cfp/.test(t)) return 'finance_analyst';
+  // Finance — analyst / trading
+  if (/analyst|investment|portfolio manager|equities|trading/.test(t)) return 'finance_analyst';
+  // Architecture
+  if (/architect(?!ure|ural|data|software|enterprise|solution)/.test(t)) return 'architect';
+  // Design
+  if (/interior design|ux designer|ui designer|graphic design|product design|creative director/.test(t)) return 'designer';
+  if (/designer|design lead/.test(t)) return 'designer';
+  // Software engineering
+  if (/software engineer|software developer|full.?stack|backend developer|frontend developer/.test(t)) return 'software_engineer';
+  if (/developer|programmer|swe\b|engineer.*software|software.*engineer/.test(t)) return 'software_engineer';
+  // Data / ML
+  if (/data engineer|data scientist|ml engineer|machine learning|ai engineer/.test(t)) return 'data_scientist';
+  if (/data analyst|analytics engineer/.test(t)) return 'data_scientist';
+  // Non-software engineering
+  if (/mechanical engineer|civil engineer|structural engineer|electrical engineer|chemical engineer/.test(t)) return 'engineer';
+  if (/\bengineer\b/.test(t)) return 'engineer';
+  // Marketing
+  if (/marketing|growth hacker|seo|sem|content strat|brand manager|digital market/.test(t)) return 'marketing';
+  // HR
+  if (/hr |human resource|people ops|recruiter|talent acquisition|hrbp/.test(t)) return 'hr';
+  // Customer Service
+  if (/customer service|customer success|support agent|helpdesk|service rep/.test(t)) return 'customer_service';
+  // Research
+  if (/researcher|research scientist|research analyst|academic|scientist/.test(t)) return 'researcher';
+  // Social Work
+  if (/social worker|case manager|community worker|welfare/.test(t)) return 'social_worker';
+  // Sales
+  if (/sales|account executive|account manager|business development/.test(t)) return 'sales';
+  // Project / Product Management
+  if (/product manager|project manager|scrum master|programme manager/.test(t)) return 'project_manager';
+  // Journalism / Media
+  if (/journalist|reporter|editor|correspondent|media/.test(t)) return 'journalist';
+  // Chef / Hospitality
+  if (/chef|cook|culinary|hospitality/.test(t)) return 'chef';
+  // Accounting fallback
+  if (/finance|cfo|cpa|financial/.test(t)) return 'accountant';
+  return 'generic';
 }
 
 export default function DisplacementForecast({ onNavigate }: { onNavigate?: (tab: string) => void }) {
@@ -53,18 +121,18 @@ export default function DisplacementForecast({ onNavigate }: { onNavigate?: (tab
   const forecastInput = currentScore ?? 60;
 
   const jobKey = deriveJobKey(jobTitle, jobId);
-  const factors = ROLE_DECAY_FACTORS[jobKey] || ROLE_DECAY_FACTORS.default;
-  const threshold = ROLE_RISK_THRESHOLD[jobKey] || 65;
-  const jobLabel = ROLE_LABELS[jobKey] || 'Your Role';
+  const factors = ROLE_DECAY_FACTORS_2026[jobKey] || ROLE_DECAY_FACTORS_2026.generic;
+  const threshold = ROLE_RISK_THRESHOLD_2026[jobKey] ?? 65;
+  const jobLabel = ROLE_LABELS_2026[jobKey] || 'Your Role';
 
   const baseYear = new Date().getFullYear();
   const years = Array.from({ length: 6 }, (_, i) => String(baseYear + i));
 
   const data = years.map((year, i) => ({
     year,
-    optimistic: Math.min(99, Math.round(forecastInput + i * factors.opt)),
-    base: Math.min(99, Math.round(forecastInput + i * factors.base)),
-    pessimistic: Math.min(99, Math.round(forecastInput + i * factors.pes)),
+    optimistic: Math.min(97, Math.round(forecastInput + i * factors.opt)),
+    base: Math.min(97, Math.round(forecastInput + i * factors.base)),
+    pessimistic: Math.min(97, Math.round(forecastInput + i * factors.pes)),
   }));
 
   const baseAt5 = data[data.length - 1].base;
@@ -85,7 +153,7 @@ export default function DisplacementForecast({ onNavigate }: { onNavigate?: (tab
   };
 
   const scenarioDescriptions = {
-    optimistic: { label: 'If you upskill actively', color: 'var(--emerald)', desc: 'You dedicate 3+ hours/week to targeted upskilling in safe skills.' },
+    optimistic: { label: 'If you upskill actively', color: 'var(--emerald)', desc: 'You dedicate 3+ hours/week to targeted upskilling in protected skills.' },
     base: { label: 'Current trajectory', color: 'var(--text2)', desc: 'You continue as normal with no major changes to your skill set.' },
     pessimistic: { label: 'If AI adoption accelerates', color: 'var(--red)', desc: 'AI adoption accelerates faster than expected in your sector.' },
   };
@@ -105,8 +173,16 @@ export default function DisplacementForecast({ onNavigate }: { onNavigate?: (tab
       </div>
 
       {currentScore === null && (
-        <div style={{ padding: '14px 18px', background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.3)', borderRadius: 10, marginBottom: 24, fontSize: '0.875rem', color: '#FCD34D' }}>
-          Complete a risk calculator above to personalise your forecast. Showing example data (score: 60).
+        <div style={{ padding: '14px 18px', background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.3)', borderRadius: 10, marginBottom: 24, fontSize: '0.875rem', color: '#FCD34D', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <span>Complete a risk calculator to personalise your forecast. Showing example data (score: 60).</span>
+          {onNavigate && (
+            <button
+              onClick={() => onNavigate('job-risk')}
+              style={{ background: 'none', border: '1px solid rgba(251,191,36,0.5)', color: '#FCD34D', borderRadius: 6, padding: '4px 12px', fontFamily: 'var(--mono)', fontSize: '0.75rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em' }}
+            >
+              Calculate Job Risk Score →
+            </button>
+          )}
         </div>
       )}
 
@@ -145,10 +221,10 @@ export default function DisplacementForecast({ onNavigate }: { onNavigate?: (tab
         </ResponsiveContainer>
       </div>
 
-      <div style={{ marginBottom: 24, fontSize: '0.8rem', color: 'var(--text2)', textAlign: 'center' }}>
+      <div style={{ marginBottom: 24, fontSize: '0.75rem', color: 'var(--text2)', textAlign: 'center' }}>
         {currentScore !== null
-          ? `Based on your ${skillRiskScore !== null ? 'Skill Risk' : 'Job Risk'} score of ${currentScore} · Role decay factors calibrated for ${jobLabel}`
-          : 'Complete a risk calculator to personalise this forecast'}
+          ? `Based on your ${skillRiskScore !== null ? 'Skill Risk' : 'Job Risk'} score of ${currentScore} · 2026 decay factors calibrated for ${jobLabel} · WEF FoJ 2025 · McKinsey State of AI 2025 · Anthropic Economic Index 2025`
+          : 'Complete a risk calculator above to personalise this forecast · Sources: WEF Future of Jobs 2025'}
       </div>
 
       <div style={{ background: 'rgba(124,58,255,0.08)', border: '1px solid rgba(124,58,255,0.25)', borderRadius: 10, padding: '16px 20px', marginBottom: 24 }}>
@@ -160,7 +236,7 @@ export default function DisplacementForecast({ onNavigate }: { onNavigate?: (tab
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 28 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 28 }}>
         {Object.entries(scenarioDescriptions).map(([key, s]) => (
           <div key={key} style={{ background: 'rgba(255,255,255,0.02)', border: `1px solid ${s.color}30`, borderRadius: 10, padding: '14px 16px' }}>
             <div style={{ width: 24, height: 3, background: s.color, borderRadius: 2, marginBottom: 8 }} />
