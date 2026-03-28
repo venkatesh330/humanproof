@@ -1250,3 +1250,37 @@ footer {
 .hero-badge:hover {
   box-shadow: 0 0 20px rgba(0,245,255,0.15);
 }
+
+/* ── Composed Transform System: tilt + magnetic CSS vars without conflict ── */
+
+/* Tilt elements: compose tilt vars + magnetic vars into one transform */
+.tilt {
+  --tilt-rx: 0deg;
+  --tilt-ry: 0deg;
+  --tilt-z: 0px;
+  --mag-x: 0px;
+  --mag-y: 0px;
+  transform: perspective(1000px)
+    rotateX(var(--tilt-rx))
+    rotateY(var(--tilt-ry))
+    translateZ(var(--tilt-z))
+    translate(var(--mag-x), var(--mag-y));
+  transition: transform 0.3s var(--spring), box-shadow 0.3s var(--smooth);
+}
+
+/* Magnetic-only elements (buttons, non-tilt cards): only translate */
+.btn-primary,
+.btn-teal,
+.calc-btn,
+.nav-cta,
+.pricing-btn,
+.footer-email-btn,
+.magnetic:not(.tilt),
+.pricing-card:not(.tilt),
+.resource-card:not(.tilt),
+.card:not(.tilt) {
+  --mag-x: 0px;
+  --mag-y: 0px;
+  transform: translate(var(--mag-x), var(--mag-y));
+  transition: transform 0.4s var(--spring), box-shadow 0.3s var(--smooth), background 0.25s, color 0.25s;
+}
