@@ -5,6 +5,44 @@ import {
 import { quizQuestions, dimensionLabels, dimensionDescriptions, Dimension } from '../data/quizQuestions';
 import { useHumanProof } from '../context/HumanProofContext';
 
+const JOB_DIM_WEIGHTS: Record<string, Record<string, number>> = {
+  swe:      { empathic:1.0, moral:1.1, creative:1.2, physical:0.6, social:1.1, contextual:1.0 },
+  doctor:   { empathic:1.3, moral:1.4, creative:1.0, physical:1.2, social:1.2, contextual:1.1 },
+  lawyer:   { empathic:1.1, moral:1.4, creative:1.0, physical:0.7, social:1.2, contextual:1.3 },
+  designer: { empathic:1.0, moral:0.9, creative:1.4, physical:0.8, social:1.1, contextual:1.0 },
+  teacher:  { empathic:1.4, moral:1.2, creative:1.1, physical:1.1, social:1.2, contextual:1.0 },
+  sales:    { empathic:1.2, moral:1.0, creative:1.0, physical:1.0, social:1.4, contextual:1.3 },
+  hr:       { empathic:1.3, moral:1.2, creative:1.0, physical:0.8, social:1.2, contextual:1.1 },
+  accountant:{ empathic:1.0, moral:1.3, creative:0.9, physical:0.7, social:1.0, contextual:1.1 },
+  default:  { empathic:1.0, moral:1.0, creative:1.0, physical:1.0, social:1.0, contextual:1.0 },
+};
+
+const JOB_INDUSTRY_RADAR_AVG: Record<string, Record<string, number>> = {
+  swe:      { empathic:52, moral:55, creative:58, physical:38, social:50, contextual:52 },
+  doctor:   { empathic:68, moral:72, creative:50, physical:60, social:62, contextual:58 },
+  lawyer:   { empathic:55, moral:70, creative:52, physical:40, social:60, contextual:65 },
+  designer: { empathic:52, moral:48, creative:72, physical:44, social:55, contextual:50 },
+  teacher:  { empathic:72, moral:65, creative:58, physical:55, social:64, contextual:55 },
+  sales:    { empathic:62, moral:52, creative:50, physical:52, social:72, contextual:66 },
+  hr:       { empathic:68, moral:62, creative:50, physical:44, social:64, contextual:56 },
+  accountant:{ empathic:50, moral:65, creative:45, physical:36, social:52, contextual:58 },
+  default:  { empathic:55, moral:55, creative:55, physical:55, social:55, contextual:55 },
+};
+
+function deriveJobKey(title: string | null, jobId: string | null): string {
+  const key = jobId || title || '';
+  const t = key.toLowerCase();
+  if (t.includes('doctor') || t.includes('physician') || t.includes('surgeon')) return 'doctor';
+  if (t.includes('lawyer') || t.includes('attorney') || t.includes('legal') || t.includes('solicitor')) return 'lawyer';
+  if (t.includes('teacher') || t.includes('educator') || t.includes('professor')) return 'teacher';
+  if (t.includes('designer') || t.includes('design') || t.includes('artist')) return 'designer';
+  if (t.includes('engineer') || t.includes('developer') || t.includes('programmer') || t.includes('swe') || t.includes('software')) return 'swe';
+  if (t.includes('sales') || t.includes('account exec')) return 'sales';
+  if (t.includes('hr') || t.includes('human resource') || t.includes('people ops')) return 'hr';
+  if (t.includes('account') || t.includes('cfo') || t.includes('cpa') || t.includes('finance')) return 'accountant';
+  return 'default';
+}
+
 export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   const { state, dispatch } = useHumanProof();
   const [currentQ, setCurrentQ] = useState(0);
@@ -14,18 +52,20 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
 
   const question = quizQuestions[currentQ];
 
-  const handleAnswer = (score: number) => {
+  const handleSelect = (score: number) => {
     setSelected(score);
-    setTimeout(() => {
-      const newAnswers = { ...answers, [question.id]: score };
-      setAnswers(newAnswers);
-      setSelected(null);
-      if (currentQ < quizQuestions.length - 1) {
-        setCurrentQ(q => q + 1);
-      } else {
-        finishQuiz(newAnswers);
-      }
-    }, 350);
+  };
+
+  const handleNext = () => {
+    if (selected === null) return;
+    const newAnswers = { ...answers, [question.id]: selected };
+    setAnswers(newAnswers);
+    setSelected(null);
+    if (currentQ < quizQuestions.length - 1) {
+      setCurrentQ(q => q + 1);
+    } else {
+      finishQuiz(newAnswers);
+    }
   };
 
   const finishQuiz = (finalAnswers: Record<number, number>) => {
@@ -35,11 +75,16 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
       dimScores[q.dimension].push(score);
     });
 
+    const jobKey = deriveJobKey(state.jobTitle, state.jobId);
+    const weights = JOB_DIM_WEIGHTS[jobKey] || JOB_DIM_WEIGHTS.default;
+
     const dimensions: Record<string, number> = {};
     (Object.keys(dimScores) as Dimension[]).forEach(dim => {
       const scores = dimScores[dim];
       const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
-      dimensions[dim] = Math.round(avg * 20);
+      const raw = avg * 20;
+      const weighted = raw * (weights[dim] || 1.0);
+      dimensions[dim] = Math.min(100, Math.round(weighted));
     });
 
     const humanScore = Math.round(Object.values(dimensions).reduce((a, b) => a + b, 0) / Object.values(dimensions).length);
@@ -47,13 +92,16 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
     setCompleted(true);
   };
 
-  // Always compute results from state (never conditionally call hooks)
   const { humanScore, humanDimensions } = state;
 
   if (completed && humanScore !== null) {
+    const jobKey = deriveJobKey(state.jobTitle, state.jobId);
+    const industryAvgs = JOB_INDUSTRY_RADAR_AVG[jobKey] || JOB_INDUSTRY_RADAR_AVG.default;
+
     const radarData = Object.entries(humanDimensions).map(([dim, score]) => ({
       dimension: dimensionLabels[dim as Dimension] || dim,
       score,
+      industryAvg: industryAvgs[dim] || 55,
     }));
     const topDimension = Object.entries(humanDimensions).sort((a, b) => b[1] - a[1])[0];
     const topLabel = topDimension ? dimensionLabels[topDimension[0] as Dimension] : '';
@@ -68,15 +116,32 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
           <div style={{ marginTop: 16, color: 'var(--text)', fontSize: '1rem' }}>
             Your strongest human edge is <strong style={{ color: scoreColor }}>{topLabel}</strong>
           </div>
+          {jobKey !== 'default' && (
+            <div style={{ marginTop: 8, fontSize: '0.8rem', color: 'var(--text2)' }}>
+              Scores weighted for your role context · Industry benchmarks shown
+            </div>
+          )}
         </div>
 
         <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: 12, padding: 24, marginBottom: 24 }}>
-          <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 }}>Human Signature Profile</div>
+          <div style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>Human Signature Profile</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text2)', marginBottom: 16, display: 'flex', gap: 16 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: 'var(--emerald)' }} /> Your score</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: 'rgba(0,245,255,0.4)' }} /> Industry avg</span>
+          </div>
           <ResponsiveContainer width="100%" height={320}>
             <RadarChart data={radarData}>
               <PolarGrid stroke="rgba(0,255,159,0.12)" />
               <PolarAngleAxis dataKey="dimension" tick={{ fill: 'var(--text2)', fontSize: 10 }} />
-              <Radar name="Human Score" dataKey="score" stroke="var(--emerald)" fill="var(--emerald)" fillOpacity={0.15} />
+              <Radar name="Industry Average" dataKey="industryAvg" stroke="rgba(0,245,255,0.3)" fill="rgba(0,245,255,0.05)" strokeDasharray="4 4" />
+              <Radar
+                name="Human Score"
+                dataKey="score"
+                stroke="var(--emerald)"
+                fill="var(--emerald)"
+                fillOpacity={0.15}
+                aria-label={`Radar chart showing your 6 human dimension scores. Top dimension: ${topLabel}`}
+              />
               <Tooltip contentStyle={{ background: '#111128', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }} />
             </RadarChart>
           </ResponsiveContainer>
@@ -88,7 +153,7 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
             .map(([dim, score]) => (
               <div key={dim} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{ width: 160, fontSize: '0.8rem', color: 'var(--text2)', flexShrink: 0 }}>{dimensionLabels[dim as Dimension]}</div>
-                <div style={{ flex: 1, height: 6, background: 'rgba(255,255,255,0.06)', borderRadius: 3 }}>
+                <div style={{ flex: 1, height: 6, background: 'rgba(255,255,255,0.06)', borderRadius: 3, position: 'relative' }}>
                   <div style={{ height: '100%', width: `${score}%`, background: score >= 75 ? 'var(--emerald)' : score >= 50 ? 'var(--cyan)' : 'var(--orange)', borderRadius: 3 }} />
                 </div>
                 <div style={{ width: 36, textAlign: 'right', fontFamily: 'var(--mono)', fontSize: '0.8rem', color: 'var(--text)', flexShrink: 0 }}>{score}</div>
@@ -110,7 +175,7 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
             Log a Human Moment →
           </button>
           <button
-            onClick={() => { setCompleted(false); setAnswers({}); setCurrentQ(0); }}
+            onClick={() => { setCompleted(false); setAnswers({}); setCurrentQ(0); setSelected(null); }}
             style={{ flex: 1, minWidth: 180, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 8, padding: '12px 20px', fontFamily: 'var(--mono)', fontSize: '0.8rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.06em' }}
           >
             Retake Quiz
@@ -132,11 +197,10 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
           </h2>
         </div>
         <p style={{ color: 'var(--text2)', fontSize: '0.9rem', marginLeft: 16 }}>
-          15 questions across 6 human dimensions that AI cannot replicate.
+          16 questions across 6 human dimensions that AI cannot replicate.
         </p>
       </div>
 
-      {/* Progress */}
       <div style={{ marginBottom: 32 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
           <span style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: 'var(--text2)' }}>
@@ -151,31 +215,28 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
         </div>
       </div>
 
-      {/* Dimension Badge */}
       <div style={{ marginBottom: 16 }}>
         <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--emerald)', background: 'rgba(0,255,159,0.08)', padding: '4px 12px', borderRadius: 4, border: '1px solid rgba(0,255,159,0.2)' }}>
           {dimensionLabels[question.dimension]} — {dimensionDescriptions[question.dimension]}
         </span>
       </div>
 
-      {/* Question */}
       <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: 12, padding: 28, marginBottom: 20 }}>
         <p style={{ color: 'var(--text)', fontSize: '1.05rem', lineHeight: 1.7, fontWeight: 500 }}>{question.question}</p>
       </div>
 
-      {/* Options */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
         {question.options.map((opt, i) => (
           <button
             key={i}
-            onClick={() => handleAnswer(opt.score)}
+            onClick={() => handleSelect(opt.score)}
             style={{
               width: '100%',
               background: selected === opt.score ? 'rgba(0,255,159,0.1)' : 'rgba(255,255,255,0.03)',
               border: selected === opt.score ? '1px solid var(--emerald)' : '1px solid var(--border)',
               borderRadius: 10,
               padding: '14px 20px',
-              color: 'var(--text)',
+              color: selected === opt.score ? 'var(--text)' : 'var(--text)',
               fontFamily: 'var(--body)',
               fontSize: '0.9rem',
               textAlign: 'left',
@@ -184,7 +245,7 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
               lineHeight: 1.5,
             }}
           >
-            <span style={{ color: 'var(--text2)', fontFamily: 'var(--mono)', fontSize: '0.75rem', marginRight: 10 }}>
+            <span style={{ color: selected === opt.score ? 'var(--emerald)' : 'var(--text2)', fontFamily: 'var(--mono)', fontSize: '0.75rem', marginRight: 10 }}>
               {String.fromCharCode(65 + i)}
             </span>
             {opt.text}
@@ -192,14 +253,36 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
         ))}
       </div>
 
-      {currentQ > 0 && (
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+        {currentQ > 0 ? (
+          <button
+            onClick={() => { setCurrentQ(q => q - 1); setSelected(null); }}
+            style={{ background: 'none', border: 'none', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'var(--mono)', fontSize: '0.75rem' }}
+          >
+            ← Back
+          </button>
+        ) : <div />}
         <button
-          onClick={() => setCurrentQ(q => q - 1)}
-          style={{ marginTop: 20, background: 'none', border: 'none', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'var(--mono)', fontSize: '0.75rem' }}
+          onClick={handleNext}
+          disabled={selected === null}
+          style={{
+            background: selected !== null ? 'var(--emerald)' : 'rgba(255,255,255,0.08)',
+            color: selected !== null ? 'var(--bg)' : 'var(--text2)',
+            border: 'none',
+            borderRadius: 8,
+            padding: '10px 28px',
+            fontFamily: 'var(--mono)',
+            fontSize: '0.8rem',
+            fontWeight: 700,
+            cursor: selected !== null ? 'pointer' : 'not-allowed',
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+            transition: 'all 0.15s',
+          }}
         >
-          ← Back
+          {currentQ < quizQuestions.length - 1 ? 'Next →' : 'See My Score →'}
         </button>
-      )}
+      </div>
     </div>
   );
 }

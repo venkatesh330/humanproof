@@ -2,6 +2,8 @@ import { useState, useRef } from 'react';
 import { useHumanProof } from '../context/HumanProofContext';
 import { getRiskLabel, getPercentileStatement } from '../utils/riskCalculations';
 
+const cardYear = `Q${Math.ceil((new Date().getMonth() + 1) / 3)} ${new Date().getFullYear()}`;
+
 export default function ShareableScoreCard() {
   const { state, dispatch } = useHumanProof();
   const { jobRiskScore, skillRiskScore, humanScore, jobTitle, userName } = state;
@@ -10,14 +12,26 @@ export default function ShareableScoreCard() {
   const [downloading, setDownloading] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  const primaryScore = humanScore ?? skillRiskScore ?? jobRiskScore ?? 72;
-  const scoreType = humanScore ? 'Human Score' : skillRiskScore ? 'Skill Risk Score' : 'Job Risk Score';
-  const riskInfo = getRiskLabel(primaryScore);
-  const percentile = getPercentileStatement(primaryScore);
+  const displayScore =
+    humanScore ??
+    (skillRiskScore != null ? 100 - skillRiskScore : null) ??
+    (jobRiskScore != null ? 100 - jobRiskScore : null) ??
+    72;
+
+  const scoreType =
+    humanScore != null ? 'Human Score' :
+    skillRiskScore != null ? 'Skill Safety Score' :
+    jobRiskScore != null ? 'Job Safety Score' :
+    'HumanProof Score';
+
+  const riskInfo = getRiskLabel(100 - displayScore > 50 ? 100 - displayScore : displayScore);
+  const percentile = getPercentileStatement(100 - displayScore);
 
   const safeCount = state.skillBreakdown.filter(s => s.riskScore < 40).length;
   const riskyCount = state.skillBreakdown.filter(s => s.riskScore >= 65).length;
   const topSafe = state.skillBreakdown.find(s => s.riskScore < 40)?.name || 'Negotiation';
+
+  const scoreColor = displayScore >= 70 ? '#00FF9F' : displayScore >= 50 ? '#00F5FF' : '#FF7043';
 
   const downloadCard = async () => {
     if (!cardRef.current) return;
@@ -25,7 +39,7 @@ export default function ShareableScoreCard() {
     try {
       const { default: html2canvas } = await import('html2canvas');
       const canvas = await html2canvas(cardRef.current, {
-        backgroundColor: '#0A0A1F',
+        backgroundColor: '#0f1118',
         scale: 2,
         useCORS: true,
         logging: false,
@@ -47,7 +61,7 @@ export default function ShareableScoreCard() {
   };
 
   const shareToX = () => {
-    const text = `My HumanProof score: ${primaryScore}/100. ${percentile}. Check yours at humanproof.app`;
+    const text = `My HumanProof score: ${displayScore}/100. ${percentile}. Check yours at humanproof.app`;
     const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -70,7 +84,6 @@ export default function ShareableScoreCard() {
         </p>
       </div>
 
-      {/* Customise */}
       <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: 12, padding: 20, marginBottom: 24 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div>
@@ -97,25 +110,24 @@ export default function ShareableScoreCard() {
         </div>
       </div>
 
-      {/* Score Card Preview */}
       <div
         ref={cardRef}
+        data-export="true"
         style={{
-          background: '#0A0A1F',
+          background: '#0f1118',
           border: '1px solid rgba(0,245,255,0.3)',
           borderRadius: 16,
           padding: 32,
           marginBottom: 24,
-          fontFamily: 'var(--mono)',
+          fontFamily: 'monospace',
           position: 'relative',
           overflow: 'hidden',
+          color: '#e8e5dc',
         }}
       >
-        {/* Background decoration */}
         <div style={{ position: 'absolute', top: -60, right: -60, width: 200, height: 200, borderRadius: '50%', background: 'rgba(0,245,255,0.04)', pointerEvents: 'none' }} />
         <div style={{ position: 'absolute', bottom: -40, left: -40, width: 150, height: 150, borderRadius: '50%', background: 'rgba(124,58,255,0.06)', pointerEvents: 'none' }} />
 
-        {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
           <div>
             <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#00F5FF', letterSpacing: '0.05em' }}>
@@ -123,10 +135,9 @@ export default function ShareableScoreCard() {
             </div>
             <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>AI Displacement Intelligence</div>
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)' }}>2026</div>
+          <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)' }}>{cardYear}</div>
         </div>
 
-        {/* Name & Title */}
         <div style={{ marginBottom: 20 }}>
           <div style={{ fontSize: '1.2rem', color: '#E8E8F0', fontWeight: 600, letterSpacing: '0.02em' }}>
             {name || 'Your Name'}
@@ -136,19 +147,18 @@ export default function ShareableScoreCard() {
           </div>
         </div>
 
-        {/* Divider */}
         <div style={{ height: 1, background: 'rgba(0,245,255,0.15)', marginBottom: 20 }} />
 
-        {/* Score */}
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 6 }}>{scoreType}</div>
-          <div style={{ fontSize: '4rem', fontWeight: 700, color: riskInfo.cssVar, lineHeight: 1 }}>{primaryScore}</div>
+          <div className="score-num" style={{ fontSize: '4rem', fontWeight: 700, color: scoreColor, lineHeight: 1 }}>{displayScore}</div>
           <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.35)', marginTop: 4 }}>/ 100</div>
-          <div style={{ display: 'inline-block', marginTop: 8, fontSize: '0.7rem', padding: '3px 12px', borderRadius: 20, border: `1px solid ${riskInfo.cssVar}60`, color: riskInfo.cssVar }}>{riskInfo.label}</div>
+          <div className="safe-label" style={{ display: 'inline-block', marginTop: 8, fontSize: '0.7rem', padding: '3px 12px', borderRadius: 20, border: `1px solid ${scoreColor}60`, color: scoreColor }}>
+            {displayScore >= 70 ? 'Human-Proof' : displayScore >= 50 ? 'Moderate Safety' : 'At Risk'}
+          </div>
         </div>
 
-        {/* Stats */}
-        <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: '14px 16px', marginBottom: 20, fontSize: '0.8rem' }}>
+        <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: '14px 16px', marginBottom: 16, fontSize: '0.8rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, color: '#00FF9F' }}>
             <span>●</span> <span>Safe skills: {safeCount || '—'}</span>
           </div>
@@ -160,19 +170,20 @@ export default function ShareableScoreCard() {
           </div>
         </div>
 
-        {/* Percentile */}
-        <div style={{ textAlign: 'center', fontSize: '0.8rem', color: 'rgba(255,255,255,0.55)', fontStyle: 'italic', lineHeight: 1.5, marginBottom: 20 }}>
+        <div style={{ textAlign: 'center', fontSize: '0.8rem', color: 'rgba(255,255,255,0.55)', fontStyle: 'italic', lineHeight: 1.5, marginBottom: 12 }}>
           "{percentile}"
         </div>
 
-        {/* Footer */}
+        <div style={{ textAlign: 'center', fontSize: '0.7rem', color: 'rgba(0,245,255,0.6)', marginBottom: 16 }}>
+          Assessed against 2026 AI capability benchmarks
+        </div>
+
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTop: '1px solid rgba(0,245,255,0.1)' }}>
           <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.35)' }}>humanproof.app</div>
-          <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.25)' }}>Q1 2026</div>
+          <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.25)' }}>{cardYear}</div>
         </div>
       </div>
 
-      {/* Share Buttons */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <button
           onClick={downloadCard}
