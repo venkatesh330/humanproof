@@ -891,3 +891,52 @@ footer {
   .pricing-grid { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: 1fr; }
 }
+
+/* Section 7.2 — Responsive CSS breakpoints for tool components */
+/* Section 7.3 — --nav-height CSS variable (used for sticky tab positioning) */
+:root {
+  --nav-height: 70px;
+}
+
+@media (max-width: 768px) {
+  /* Tools tab bar — horizontal scroll on mobile */
+  [role="tablist"] {
+    gap: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  [role="tablist"]::-webkit-scrollbar { display: none; }
+  [role="tab"] {
+    flex-shrink: 0;
+    padding: 12px 14px !important;
+    font-size: 0.72rem !important;
+  }
+  /* Score bar wraps nicely on mobile */
+  .score-bar { padding: 8px 16px !important; gap: 16px !important; }
+  /* Tool panels — tighter padding */
+  [role="tabpanel"] > div { padding: 24px 0 !important; }
+  /* UpskillingRoadmap — course cards stack on mobile */
+  .course-card { flex-direction: column !important; }
+  .course-card-actions { flex-direction: row !important; align-items: center !important; }
+  /* ScoreDriftTracker — drift summary stacks */
+  .drift-summary { flex-direction: column !important; gap: 12px !important; }
+  /* Missing deps banner buttons wrap */
+  .missing-deps-row { flex-wrap: wrap; }
+}
+
+@media (max-width: 480px) {
+  [role="tab"] {
+    padding: 10px 10px !important;
+    font-size: 0.68rem !important;
+    letter-spacing: 0.03em !important;
+  }
+  /* HumanIrreplacibilityIndex — quiz buttons tighter */
+  .quiz-option { padding: 12px 14px !important; font-size: 0.85rem !important; }
+  /* SkillRiskCalculator — skill cards single column always */
+  .skill-card-grid { grid-template-columns: 1fr !important; }
+  /* ScoreDriftTracker source cards row → 2 col grid */
+  .source-cards-grid { grid-template-columns: 1fr 1fr !important; }
+  /* Resume banner on quiz stacks vertically */
+  .resume-banner-actions { flex-direction: column !important; align-items: stretch !important; }
+}

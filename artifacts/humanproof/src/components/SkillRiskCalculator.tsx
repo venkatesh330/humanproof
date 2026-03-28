@@ -31,16 +31,68 @@ const TECH_KEYWORDS = [
   'index', 'extract', 'process', 'entry', 'log', 'monitor', 'schedule',
 ];
 
+// Section 2.2 — Improved custom skill scoring with three-layer approach
 function scoreCustomSkill(skillName: string, industry?: string | null): number {
   const name = skillName.toLowerCase();
+
+  // Layer 1: Protective skills that contain tech-sounding keywords but are NOT automatable
+  const PROTECTIVE_DESPITE_TECH = [
+    'ai ethics', 'ai governance', 'ai audit', 'machine learning ethics',
+    'algorithm bias', 'responsible ai', 'ai policy', 'tech regulation',
+    'data privacy', 'cybersecurity strategy', 'digital transformation leadership',
+    'prompt engineering oversight', 'ai risk management', 'ai safety',
+    'responsible technology', 'algorithmic fairness',
+  ];
+  if (PROTECTIVE_DESPITE_TECH.some(p => name.includes(p))) {
+    return Math.round(8 + Math.random() * 7);
+  }
+
+  // Layer 2: Skills that sound human but are actually highly automatable
+  const AUTOMATABLE_DESPITE_HUMAN_SOUND = [
+    'data entry', 'form filling', 'scheduling', 'appointment booking',
+    'invoice processing', 'expense reporting', 'basic bookkeeping',
+    'file organization', 'file organisation', 'meeting notes', 'email sorting',
+    'data migration', 'report generation', 'transcript creation',
+    'basic translation', 'content moderation', 'cv screening', 'resume screening',
+  ];
+  if (AUTOMATABLE_DESPITE_HUMAN_SOUND.some(p => name.includes(p))) {
+    return Math.round(82 + Math.random() * 10);
+  }
+
+  // Layer 3: Keyword-based scoring with improved weights
   const humanHits = HUMAN_KEYWORDS.filter(k => name.includes(k)).length;
   const techHits = TECH_KEYWORDS.filter(k => name.includes(k)).length;
   const total = humanHits + techHits;
-  const base = total === 0
+  // Use 10-82 base range (not 10-86) to avoid overestimating pure tech skill risk
+  let base = total === 0
     ? 50
-    : Math.round((techHits / total) * 86 + (humanHits / total) * 10);
-  const mult = industry ? (INDUSTRY_MULT[industry] || 1.0) : 1.0;
-  return Math.min(98, Math.max(2, Math.round(base * mult)));
+    : Math.round((techHits / total) * 82 + (humanHits / total) * 10);
+
+  // Layer 4: Industry context modifier
+  const INDUSTRY_RISK_MODIFIERS: Record<string, number> = {
+    'Finance': 1.12, 'Accounting': 1.15, 'Legal': 1.10, 'Marketing': 1.08,
+    'Healthcare': 0.82, 'Mental Health': 0.72, 'Education': 0.88,
+    'Social Work': 0.70, 'Architecture': 0.85, 'People Ops': 0.95,
+  };
+  const mult = industry ? (INDUSTRY_RISK_MODIFIERS[industry] || INDUSTRY_MULT[industry] || 1.0) : 1.0;
+  return Math.min(92, Math.max(8, Math.round(base * mult)));
+}
+
+// Section 2.3 — Industry-aware AI tools filtering
+const TOOL_INDUSTRY_EXCLUSIONS: Record<string, string[]> = {
+  'Healthcare': ['Midjourney', 'DALL-E', 'Jasper', 'Copy.ai', 'Gamma', 'RunwayML', 'Sora', 'ElevenLabs'],
+  'Legal': ['Midjourney', 'DALL-E', 'Stable Diffusion', 'RunwayML', 'Sora', 'Jasper'],
+  'Education': ['RunwayML', 'Sora', 'ElevenLabs', 'Jasper', 'Copy.ai'],
+  'Social Work': ['Midjourney', 'DALL-E', 'Jasper', 'RunwayML', 'Sora', 'Copy.ai'],
+  'Mental Health': ['Midjourney', 'DALL-E', 'Jasper', 'Copy.ai', 'RunwayML', 'Sora'],
+};
+
+function getRelevantAITools(insight: SkillInsight, industry: string | null): string[] {
+  const allTools = insight.aiTools || [];
+  if (!industry || !TOOL_INDUSTRY_EXCLUSIONS[industry]) return allTools;
+  const excluded = TOOL_INDUSTRY_EXCLUSIONS[industry];
+  const filtered = allTools.filter(tool => !excluded.includes(tool));
+  return filtered.length > 0 ? filtered : allTools.slice(0, 2);
 }
 
 function getSkillInsight(skill: Skill): SkillInsight {
@@ -48,18 +100,18 @@ function getSkillInsight(skill: Skill): SkillInsight {
   if (explicit) return explicit;
   if (skill.riskScore < 30) {
     return {
-      why_protected: `${skill.name} requires human judgment, trust, or embodied experience that AI cannot reliably replicate in ${new Date().getFullYear()}.`,
-      action: `Document measurable outcomes where your ${skill.name.toLowerCase()} created irreplaceable value. Build a case-study portfolio.`,
+      why_protected: `${skill.name} requires human judgment, trust, or embodied experience that AI cannot reliably replicate.`,
+      action: `Document measurable outcomes where your ${skill.name.toLowerCase()} created irreplaceable value.`,
     };
   } else if (skill.riskScore >= 70) {
     return {
-      threat: `AI tooling is automating core ${skill.name.toLowerCase()} workflows. Your 2026 risk score of ${skill.riskScore} places this in the high-displacement zone.`,
+      threat: `AI tooling is automating core ${skill.name.toLowerCase()} workflows. Score ${skill.riskScore} places this in the high-displacement zone.`,
       pivot: `Identify the highest-complexity applications of ${skill.name.toLowerCase()} that require uniquely human judgment and reposition there.`,
     };
   }
   return {
     threat: `${skill.name} sits in a mid-range risk zone — parts are automatable, others are not.`,
-    action: `Focus on the most judgment-intensive applications of ${skill.name.toLowerCase()} and document your edge over AI outputs.`,
+    action: `Focus on the most judgment-intensive applications of ${skill.name.toLowerCase()} and document your edge.`,
   };
 }
 
@@ -67,6 +119,16 @@ const LS_KEY = 'hp_skill_selections';
 
 interface WeightedSkill extends Skill {
   weight: 0.5 | 1 | 2;
+  // Section 2.5 — trend delta from pre-2026 baseline
+  trendDelta?: number;
+}
+
+// Section 2.5 — Trend delta computation
+function getTrendArrow(delta?: number): { arrow: string; color: string; label: string } | null {
+  if (delta === undefined) return null;
+  if (delta > 5) return { arrow: '↑', color: 'var(--red)', label: `+${delta} since 2025` };
+  if (delta < -5) return { arrow: '↓', color: 'var(--emerald)', label: `${delta} since 2025` };
+  return { arrow: '→', color: 'var(--text2)', label: 'Stable since 2025' };
 }
 
 export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab: string) => void }) {
@@ -120,11 +182,12 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
 
   const addCustomSkill = () => {
     if (!customSkill.trim() || selectedSkills.length >= MAX_SKILLS) return;
+    const riskScore = scoreCustomSkill(customSkill, state.industry);
     const newSkill: WeightedSkill = {
       id: Date.now(),
       name: customSkill.trim(),
       category: 'Custom',
-      riskScore: scoreCustomSkill(customSkill, state.industry),
+      riskScore,
       trend: 'rising',
       weight: 1,
     };
@@ -172,12 +235,8 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
         background: current === w ? 'rgba(0,245,255,0.15)' : 'transparent',
         border: `1px solid ${current === w ? 'var(--cyan)' : 'var(--border)'}`,
         color: current === w ? 'var(--cyan)' : 'var(--text2)',
-        borderRadius: 4,
-        padding: '2px 8px',
-        fontFamily: 'var(--mono)',
-        fontSize: '0.65rem',
-        cursor: 'pointer',
-        transition: 'all 0.12s',
+        borderRadius: 4, padding: '2px 8px',
+        fontFamily: 'var(--mono)', fontSize: '0.65rem', cursor: 'pointer', transition: 'all 0.12s',
       }}
     >
       {label}
@@ -215,6 +274,8 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
             <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, background: '#111128', border: '1px solid var(--border2)', borderRadius: 8, maxHeight: 280, overflowY: 'auto', marginTop: 4 }}>
               {filtered.map(skill => {
                 const { label, cssVar } = getRiskLabel(skill.riskScore);
+                // Section 2.5 — show trend arrow in dropdown
+                const trend = getTrendArrow((skill as any).trendDelta);
                 return (
                   <div
                     key={skill.id}
@@ -228,6 +289,11 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
                       <div style={{ color: 'var(--text2)', fontSize: '0.75rem' }}>{skill.category}</div>
                     </div>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      {trend && (
+                        <span style={{ fontFamily: 'var(--mono)', fontSize: '0.72rem', color: trend.color }} title={trend.label}>
+                          {trend.arrow}
+                        </span>
+                      )}
                       <span style={{ fontFamily: 'var(--mono)', fontSize: '0.75rem', color: cssVar }}>{skill.riskScore}</span>
                       <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: 4, border: `1px solid ${cssVar}`, color: cssVar }}>{label}</span>
                     </div>
@@ -253,7 +319,8 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
         </div>
         {customSkill && (
           <div style={{ marginTop: 6, fontSize: '0.75rem', color: 'var(--text2)' }}>
-            Smart default: <span style={{ color: 'var(--cyan)', fontFamily: 'var(--mono)' }}>{scoreCustomSkill(customSkill, state.industry)}</span> risk score based on keyword blend analysis
+            Estimated score: <span style={{ color: 'var(--cyan)', fontFamily: 'var(--mono)' }}>{scoreCustomSkill(customSkill, state.industry)}</span>
+            {' '}— based on 2026 keyword + industry analysis
           </div>
         )}
       </div>
@@ -262,6 +329,7 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12, marginBottom: 24 }}>
           {selectedSkills.map(skill => {
             const { label, cssVar } = getRiskLabel(skill.riskScore);
+            const trend = getTrendArrow(skill.trendDelta);
             return (
               <div key={skill.id} style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${cssVar}30`, borderRadius: 10, padding: '12px 16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
@@ -270,6 +338,10 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
                       <span style={{ fontFamily: 'var(--mono)', fontSize: '1rem', color: cssVar, fontWeight: 700 }}>{skill.riskScore}</span>
                       <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: 4, background: `${cssVar}15`, color: cssVar }}>{label}</span>
+                      {/* Section 2.5 — trend arrow on selected skill card */}
+                      {trend && (
+                        <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: trend.color }} title={trend.label}>{trend.arrow} {trend.label}</span>
+                      )}
                     </div>
                   </div>
                   <button onClick={() => removeSkill(skill.id)} style={{ background: 'none', border: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: '1.1rem', padding: 4 }}>×</button>
@@ -303,7 +375,7 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
             </div>
             <div style={{ fontFamily: 'var(--mono)', fontSize: '4rem', fontWeight: 700, color: riskInfo.cssVar, lineHeight: 1 }}>{weightedScore}</div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', marginTop: 10 }}>
-              <div style={{ fontSize: '0.85rem', padding: '4px 16px', borderRadius: 20, border: `1px solid ${riskInfo.cssVar}`, color: riskInfo.cssVar, display: 'inline-block' }}>{riskInfo.label}</div>
+              <div style={{ fontSize: '0.85rem', padding: '4px 16px', borderRadius: 20, border: `1px solid ${riskInfo.cssVar}`, color: riskInfo.cssVar }}>{riskInfo.label}</div>
               {hasCustomWeights && (
                 <div style={{ fontSize: '0.7rem', padding: '4px 10px', borderRadius: 12, background: 'rgba(0,245,255,0.1)', border: '1px solid rgba(0,245,255,0.3)', color: 'var(--cyan)' }}>
                   Weighted analysis
@@ -331,14 +403,9 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
                 <BarChart data={barData} layout="vertical" margin={{ top: 5, right: 40, left: 10, bottom: 5 }}>
                   <XAxis type="number" domain={[0, 100]} tick={{ fill: 'var(--text2)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} />
                   <YAxis dataKey="name" type="category" width={140} tick={{ fill: 'var(--text2)', fontSize: 11 }} axisLine={{ stroke: 'var(--border)' }} />
-                  <Tooltip
-                    contentStyle={{ background: '#111128', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }}
-                    formatter={(val: any) => [`${val} risk score`, 'AI Risk']}
-                  />
+                  <Tooltip contentStyle={{ background: '#111128', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }} formatter={(val: any) => [`${val} risk score`, 'AI Risk']} />
                   <Bar dataKey="score" radius={[0, 4, 4, 0]}>
-                    {barData.map((entry, index) => (
-                      <Cell key={index} fill={entry.color} />
-                    ))}
+                    {barData.map((entry, index) => <Cell key={index} fill={entry.color} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -356,7 +423,6 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
                       <span style={{ color: 'var(--text)', fontSize: '0.85rem', fontWeight: 500 }}>{s.name}</span>
                       <span style={{ fontFamily: 'var(--mono)', fontSize: '0.85rem', color: 'var(--emerald)', fontWeight: 700 }}>{s.riskScore}</span>
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--emerald)' }}>{s.riskScore}% AI risk · strongly protected</div>
                     {insight.why_protected && <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.4 }}>{insight.why_protected}</div>}
                     {insight.action && <div style={{ fontSize: '0.72rem', color: 'var(--cyan)', marginTop: 4 }}>→ {insight.action}</div>}
                     {insight.source && <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', marginTop: 4 }}>Source: {insight.source}</div>}
@@ -368,23 +434,29 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
               <div style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--red)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>⚠ Highest Risk Skills</div>
               {riskiest.map(s => {
                 const insight = getSkillInsight(s);
+                // Section 2.3 — filter aiTools by industry
+                const relevantTools = getRelevantAITools(insight, state.industry);
                 return (
                   <div key={s.id} style={{ padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.04)', marginBottom: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                       <span style={{ color: 'var(--text)', fontSize: '0.85rem', fontWeight: 500 }}>{s.name}</span>
-                      <span style={{ fontFamily: 'var(--mono)', fontSize: '0.85rem', color: 'var(--red)', fontWeight: 700 }}>{s.riskScore}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {/* Section 2.5 — trend arrow on results */}
+                        {s.trendDelta && s.trendDelta > 5 && (
+                          <span style={{ fontFamily: 'var(--mono)', fontSize: '0.7rem', color: 'var(--red)' }} title={`+${s.trendDelta} risk increase since 2025`}>↑</span>
+                        )}
+                        <span style={{ fontFamily: 'var(--mono)', fontSize: '0.85rem', color: 'var(--red)', fontWeight: 700 }}>{s.riskScore}</span>
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--red)' }}>{s.riskScore}% AI risk · 2026</div>
                     {insight.threat && <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.4 }}>{insight.threat}</div>}
-                    {insight.aiTools && insight.aiTools.length > 0 && (
+                    {relevantTools.length > 0 && (
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
-                        {insight.aiTools.map(tool => (
+                        {relevantTools.map(tool => (
                           <span key={tool} style={{ fontSize: '0.62rem', padding: '2px 7px', borderRadius: 4, background: 'rgba(255,255,255,0.08)', color: 'var(--text2)', border: '1px solid rgba(255,255,255,0.12)' }}>{tool}</span>
                         ))}
                       </div>
                     )}
                     {insight.pivot && <div style={{ fontSize: '0.72rem', color: 'var(--cyan)', marginTop: 4 }}>→ {insight.pivot}</div>}
-                    {insight.source && <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', marginTop: 4 }}>Source: {insight.source}</div>}
                   </div>
                 );
               })}
@@ -418,7 +490,7 @@ export default function SkillRiskCalculator({ onNavigate }: { onNavigate?: (tab:
               See Upskilling Roadmap →
             </button>
             <button
-              onClick={() => onNavigate?.('share')}
+              onClick={() => onNavigate?.('progress')}
               style={{ flex: 1, minWidth: 180, background: 'transparent', border: '1px solid var(--violet)', color: 'var(--violet-light)', borderRadius: 8, padding: '12px 20px', fontFamily: 'var(--mono)', fontSize: '0.8rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.06em' }}
             >
               Share My Profile →

@@ -1,46 +1,166 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer, Tooltip,
 } from 'recharts';
 import { quizQuestions, dimensionLabels, dimensionDescriptions, Dimension } from '../data/quizQuestions';
 import { useHumanProof } from '../context/HumanProofContext';
 
+// Section 3.3 — Expanded JOB_DIM_WEIGHTS to 30 job types
+// Each dimension weight reflects how protective that dimension is for the given role
 const JOB_DIM_WEIGHTS: Record<string, Record<string, number>> = {
-  swe:      { empathic:1.0, moral:1.1, creative:1.2, physical:0.6, social:1.1, contextual:1.0 },
-  doctor:   { empathic:1.3, moral:1.4, creative:1.0, physical:1.2, social:1.2, contextual:1.1 },
-  lawyer:   { empathic:1.1, moral:1.4, creative:1.0, physical:0.7, social:1.2, contextual:1.3 },
-  designer: { empathic:1.0, moral:0.9, creative:1.4, physical:0.8, social:1.1, contextual:1.0 },
-  teacher:  { empathic:1.4, moral:1.2, creative:1.1, physical:1.1, social:1.2, contextual:1.0 },
-  sales:    { empathic:1.2, moral:1.0, creative:1.0, physical:1.0, social:1.4, contextual:1.3 },
-  hr:       { empathic:1.3, moral:1.2, creative:1.0, physical:0.8, social:1.2, contextual:1.1 },
-  accountant:{ empathic:1.0, moral:1.3, creative:0.9, physical:0.7, social:1.0, contextual:1.1 },
-  default:  { empathic:1.0, moral:1.0, creative:1.0, physical:1.0, social:1.0, contextual:1.0 },
+  // Technology
+  software_engineer: { empathic:1.0, moral:1.1, creative:1.2, physical:0.6, social:1.1, contextual:1.0 },
+  data_scientist:    { empathic:0.9, moral:1.1, creative:1.2, physical:0.5, social:1.0, contextual:1.1 },
+  product_manager:   { empathic:1.2, moral:1.1, creative:1.2, physical:0.7, social:1.3, contextual:1.2 },
+  ux_designer:       { empathic:1.3, moral:1.0, creative:1.4, physical:0.8, social:1.1, contextual:1.0 },
+  cybersecurity:     { empathic:0.9, moral:1.3, creative:1.1, physical:0.6, social:0.9, contextual:1.2 },
+  // Healthcare
+  doctor:            { empathic:1.3, moral:1.4, creative:1.0, physical:1.2, social:1.2, contextual:1.1 },
+  nurse:             { empathic:1.4, moral:1.3, creative:0.9, physical:1.4, social:1.2, contextual:1.0 },
+  therapist:         { empathic:1.5, moral:1.3, creative:1.0, physical:1.1, social:1.3, contextual:1.2 },
+  dentist:           { empathic:1.2, moral:1.3, creative:0.9, physical:1.4, social:1.1, contextual:1.0 },
+  pharmacist:        { empathic:1.1, moral:1.4, creative:0.9, physical:1.0, social:1.0, contextual:1.1 },
+  // Legal / Finance
+  lawyer:            { empathic:1.1, moral:1.4, creative:1.0, physical:0.7, social:1.2, contextual:1.3 },
+  accountant:        { empathic:1.0, moral:1.3, creative:0.9, physical:0.7, social:1.0, contextual:1.1 },
+  financial_analyst: { empathic:0.9, moral:1.2, creative:1.0, physical:0.6, social:1.0, contextual:1.1 },
+  // Education / Research
+  teacher:           { empathic:1.4, moral:1.2, creative:1.1, physical:1.1, social:1.2, contextual:1.0 },
+  academic:          { empathic:1.1, moral:1.3, creative:1.3, physical:0.7, social:1.0, contextual:1.2 },
+  researcher:        { empathic:1.0, moral:1.3, creative:1.3, physical:0.7, social:0.9, contextual:1.1 },
+  // Social / Care
+  social_worker:     { empathic:1.5, moral:1.4, creative:0.9, physical:1.1, social:1.3, contextual:1.2 },
+  counsellor:        { empathic:1.5, moral:1.3, creative:1.0, physical:1.0, social:1.2, contextual:1.2 },
+  // Business / Operations
+  sales:             { empathic:1.2, moral:1.0, creative:1.0, physical:1.0, social:1.4, contextual:1.3 },
+  hr:                { empathic:1.3, moral:1.2, creative:1.0, physical:0.8, social:1.2, contextual:1.1 },
+  recruiter:         { empathic:1.3, moral:1.1, creative:0.9, physical:0.9, social:1.3, contextual:1.2 },
+  consultant:        { empathic:1.1, moral:1.2, creative:1.2, physical:0.8, social:1.3, contextual:1.2 },
+  project_manager:   { empathic:1.2, moral:1.1, creative:1.0, physical:0.8, social:1.3, contextual:1.2 },
+  // Creative
+  designer:          { empathic:1.0, moral:0.9, creative:1.4, physical:0.8, social:1.1, contextual:1.0 },
+  journalist:        { empathic:1.1, moral:1.4, creative:1.3, physical:0.9, social:1.1, contextual:1.2 },
+  // Trades / Physical
+  architect:         { empathic:1.0, moral:1.1, creative:1.3, physical:1.1, social:1.1, contextual:1.2 },
+  chef:              { empathic:1.1, moral:1.0, creative:1.3, physical:1.5, social:1.0, contextual:1.0 },
+  engineer:          { empathic:0.9, moral:1.1, creative:1.1, physical:1.1, social:1.0, contextual:1.1 },
+  // Marketing / Comms
+  marketing:         { empathic:1.1, moral:1.0, creative:1.3, physical:0.7, social:1.2, contextual:1.1 },
+  pr_communications: { empathic:1.2, moral:1.2, creative:1.2, physical:0.9, social:1.3, contextual:1.2 },
+  // Default
+  default:           { empathic:1.0, moral:1.0, creative:1.0, physical:1.0, social:1.0, contextual:1.0 },
 };
 
+// Industry benchmark averages per job type
 const JOB_INDUSTRY_RADAR_AVG: Record<string, Record<string, number>> = {
-  swe:      { empathic:52, moral:55, creative:58, physical:38, social:50, contextual:52 },
-  doctor:   { empathic:68, moral:72, creative:50, physical:60, social:62, contextual:58 },
-  lawyer:   { empathic:55, moral:70, creative:52, physical:40, social:60, contextual:65 },
-  designer: { empathic:52, moral:48, creative:72, physical:44, social:55, contextual:50 },
-  teacher:  { empathic:72, moral:65, creative:58, physical:55, social:64, contextual:55 },
-  sales:    { empathic:62, moral:52, creative:50, physical:52, social:72, contextual:66 },
-  hr:       { empathic:68, moral:62, creative:50, physical:44, social:64, contextual:56 },
-  accountant:{ empathic:50, moral:65, creative:45, physical:36, social:52, contextual:58 },
-  default:  { empathic:55, moral:55, creative:55, physical:55, social:55, contextual:55 },
+  software_engineer: { empathic:52, moral:55, creative:58, physical:38, social:50, contextual:52 },
+  data_scientist:    { empathic:48, moral:54, creative:60, physical:35, social:46, contextual:54 },
+  product_manager:   { empathic:60, moral:58, creative:65, physical:40, social:66, contextual:60 },
+  ux_designer:       { empathic:65, moral:50, creative:72, physical:45, social:58, contextual:52 },
+  cybersecurity:     { empathic:46, moral:65, creative:55, physical:38, social:46, contextual:60 },
+  doctor:            { empathic:68, moral:72, creative:50, physical:60, social:62, contextual:58 },
+  nurse:             { empathic:72, moral:68, creative:46, physical:72, social:62, contextual:54 },
+  therapist:         { empathic:78, moral:70, creative:52, physical:58, social:68, contextual:64 },
+  dentist:           { empathic:60, moral:66, creative:46, physical:72, social:58, contextual:52 },
+  pharmacist:        { empathic:56, moral:70, creative:44, physical:52, social:52, contextual:58 },
+  lawyer:            { empathic:55, moral:70, creative:52, physical:40, social:60, contextual:65 },
+  accountant:        { empathic:50, moral:65, creative:45, physical:36, social:52, contextual:58 },
+  financial_analyst: { empathic:46, moral:62, creative:50, physical:34, social:50, contextual:58 },
+  teacher:           { empathic:72, moral:65, creative:58, physical:55, social:64, contextual:55 },
+  academic:          { empathic:55, moral:66, creative:68, physical:38, social:50, contextual:62 },
+  researcher:        { empathic:50, moral:64, creative:68, physical:36, social:46, contextual:58 },
+  social_worker:     { empathic:76, moral:72, creative:46, physical:56, social:68, contextual:64 },
+  counsellor:        { empathic:76, moral:68, creative:52, physical:52, social:64, contextual:64 },
+  sales:             { empathic:62, moral:52, creative:50, physical:52, social:72, contextual:66 },
+  hr:                { empathic:68, moral:62, creative:50, physical:44, social:64, contextual:56 },
+  recruiter:         { empathic:66, moral:58, creative:46, physical:46, social:68, contextual:62 },
+  consultant:        { empathic:58, moral:62, creative:62, physical:42, social:66, contextual:62 },
+  project_manager:   { empathic:62, moral:58, creative:52, physical:44, social:66, contextual:62 },
+  designer:          { empathic:52, moral:48, creative:72, physical:44, social:55, contextual:50 },
+  journalist:        { empathic:58, moral:70, creative:68, physical:46, social:58, contextual:62 },
+  architect:         { empathic:52, moral:58, creative:68, physical:58, social:58, contextual:64 },
+  chef:              { empathic:56, moral:52, creative:68, physical:78, social:52, contextual:52 },
+  engineer:          { empathic:48, moral:58, creative:58, physical:58, social:52, contextual:58 },
+  marketing:         { empathic:58, moral:52, creative:68, physical:38, social:62, contextual:58 },
+  pr_communications: { empathic:62, moral:62, creative:64, physical:48, social:68, contextual:62 },
+  default:           { empathic:55, moral:55, creative:55, physical:55, social:55, contextual:55 },
 };
 
+// Section 3.3 — Expanded deriveJobKey to match all 30 types
 function deriveJobKey(title: string | null, jobId: string | null): string {
   const key = jobId || title || '';
   const t = key.toLowerCase();
-  if (t.includes('doctor') || t.includes('physician') || t.includes('surgeon')) return 'doctor';
-  if (t.includes('lawyer') || t.includes('attorney') || t.includes('legal') || t.includes('solicitor')) return 'lawyer';
-  if (t.includes('teacher') || t.includes('educator') || t.includes('professor')) return 'teacher';
-  if (t.includes('designer') || t.includes('design') || t.includes('artist')) return 'designer';
-  if (t.includes('engineer') || t.includes('developer') || t.includes('programmer') || t.includes('swe') || t.includes('software')) return 'swe';
-  if (t.includes('sales') || t.includes('account exec')) return 'sales';
-  if (t.includes('hr') || t.includes('human resource') || t.includes('people ops')) return 'hr';
-  if (t.includes('account') || t.includes('cfo') || t.includes('cpa') || t.includes('finance')) return 'accountant';
+  // Healthcare
+  if (/nurse|midwife|health visitor|district nurse/.test(t)) return 'nurse';
+  if (/therapist|counsellor|counselor|psychologist|psychiatrist/.test(t)) return 'therapist';
+  if (/dentist|dental/.test(t)) return 'dentist';
+  if (/pharmacist|pharmacy/.test(t)) return 'pharmacist';
+  if (/doctor|physician|surgeon|gp\b|consultant physician/.test(t)) return 'doctor';
+  // Legal / Finance
+  if (/lawyer|solicitor|barrister|attorney|paralegal/.test(t)) return 'lawyer';
+  if (/accountant|auditor|bookkeeper|cpa|chartered accountant/.test(t)) return 'accountant';
+  if (/financial analyst|finance analyst|investment analyst|equity|trading/.test(t)) return 'financial_analyst';
+  // Technology
+  if (/ux designer|ux researcher|user experience/.test(t)) return 'ux_designer';
+  if (/product manager|product owner/.test(t)) return 'product_manager';
+  if (/data scientist|ml engineer|machine learning|ai engineer/.test(t)) return 'data_scientist';
+  if (/cybersecurity|security analyst|pen test|infosec|soc analyst/.test(t)) return 'cybersecurity';
+  if (/software engineer|developer|programmer|swe\b|full.?stack|backend|frontend/.test(t)) return 'software_engineer';
+  // Education / Research
+  if (/teacher|lecturer|professor|tutor|educator/.test(t)) return 'teacher';
+  if (/research scientist|researcher/.test(t)) return 'researcher';
+  if (/academic|faculty/.test(t)) return 'academic';
+  // Social / Care
+  if (/social worker|case manager|community worker|welfare/.test(t)) return 'social_worker';
+  if (/counsellor|counselor|life coach/.test(t)) return 'counsellor';
+  // Business / Operations
+  if (/recruiter|talent acquisition|headhunter/.test(t)) return 'recruiter';
+  if (/hr |human resource|people ops|hrbp/.test(t)) return 'hr';
+  if (/consultant|advisory|management consultant/.test(t)) return 'consultant';
+  if (/project manager|scrum master|programme manager/.test(t)) return 'project_manager';
+  if (/sales|account executive|business development/.test(t)) return 'sales';
+  // Creative / Media
+  if (/journalist|reporter|editor|correspondent/.test(t)) return 'journalist';
+  if (/pr manager|communications|public relations|comms/.test(t)) return 'pr_communications';
+  if (/marketing|brand manager|growth|seo|digital market/.test(t)) return 'marketing';
+  if (/designer|design lead/.test(t)) return 'designer';
+  // Architecture / Engineering / Trades
+  if (/architect(?!ure|ural|data|software|enterprise|solution)/.test(t)) return 'architect';
+  if (/chef|cook|culinary/.test(t)) return 'chef';
+  if (/engineer/.test(t)) return 'engineer';
   return 'default';
+}
+
+// Section 3.4 — Quiz progress persistence keys
+const QUIZ_PROGRESS_KEY = 'hp_quiz_progress';
+
+interface QuizProgress {
+  answers: Record<number, number>;
+  currentQuestion: number;
+  timestamp: number;
+}
+
+function saveQuizProgress(answers: Record<number, number>, currentQ: number) {
+  const progress: QuizProgress = { answers, currentQuestion: currentQ, timestamp: Date.now() };
+  localStorage.setItem(QUIZ_PROGRESS_KEY, JSON.stringify(progress));
+}
+
+function loadQuizProgress(): QuizProgress | null {
+  try {
+    const raw = localStorage.getItem(QUIZ_PROGRESS_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as QuizProgress;
+    // Only resume if saved within the last 7 days
+    if (Date.now() - p.timestamp > 7 * 24 * 3600 * 1000) {
+      localStorage.removeItem(QUIZ_PROGRESS_KEY);
+      return null;
+    }
+    return p;
+  } catch { return null; }
+}
+
+function clearQuizProgress() {
+  localStorage.removeItem(QUIZ_PROGRESS_KEY);
 }
 
 export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?: (tab: string) => void }) {
@@ -49,29 +169,60 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [completed, setCompleted] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
+  // Section 3.4 — resume banner state
+  const [savedProgress, setSavedProgress] = useState<QuizProgress | null>(null);
+  const [showResumeBanner, setShowResumeBanner] = useState(false);
+
+  // Section 3.4 — Check for saved progress on mount
+  useEffect(() => {
+    const p = loadQuizProgress();
+    if (p && p.currentQuestion > 0 && p.currentQuestion < quizQuestions.length) {
+      setSavedProgress(p);
+      setShowResumeBanner(true);
+    }
+  }, []);
 
   const question = quizQuestions[currentQ];
 
-  const handleSelect = (score: number) => {
-    setSelected(score);
-  };
+  const handleSelect = (score: number) => setSelected(score);
 
   const handleNext = () => {
     if (selected === null) return;
     const newAnswers = { ...answers, [question.id]: selected };
     setAnswers(newAnswers);
     setSelected(null);
-    if (currentQ < quizQuestions.length - 1) {
-      setCurrentQ(q => q + 1);
+    const nextQ = currentQ + 1;
+    if (nextQ < quizQuestions.length) {
+      setCurrentQ(nextQ);
+      // Section 3.4 — Persist progress after each answer
+      saveQuizProgress(newAnswers, nextQ);
     } else {
+      clearQuizProgress();
       finishQuiz(newAnswers);
     }
+  };
+
+  const handleResume = () => {
+    if (!savedProgress) return;
+    setAnswers(savedProgress.answers);
+    setCurrentQ(savedProgress.currentQuestion);
+    setShowResumeBanner(false);
+  };
+
+  const handleStartFresh = () => {
+    clearQuizProgress();
+    setSavedProgress(null);
+    setShowResumeBanner(false);
+    setAnswers({});
+    setCurrentQ(0);
   };
 
   const finishQuiz = (finalAnswers: Record<number, number>) => {
     const dimScores: Record<Dimension, number[]> = { empathic: [], moral: [], creative: [], physical: [], social: [], contextual: [] };
     quizQuestions.forEach(q => {
-      const score = finalAnswers[q.id] ?? 1;
+      const rawScore = finalAnswers[q.id] ?? 1;
+      // Section 3.1 — Apply reverse scoring for reverse_scored questions
+      const score = q.reverse_scored ? (6 - rawScore) : rawScore;
       dimScores[q.dimension].push(score);
     });
 
@@ -82,8 +233,7 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
     (Object.keys(dimScores) as Dimension[]).forEach(dim => {
       const scores = dimScores[dim];
       const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
-      // 3C: Fixed formula — (rawAnswer - 1) × 25 maps 1→0, 2→25, 3→50, 4→75, 5→100
-      // Prevents inflation: previously avg*20 gave score=20 even for all-lowest answers
+      // (rawAnswer - 1) × 25 maps 1→0, 2→25, 3→50, 4→75, 5→100
       const raw = (avg - 1) * 25;
       const weighted = raw * (weights[dim] || 1.0);
       dimensions[dim] = Math.min(100, Math.max(0, Math.round(weighted)));
@@ -142,7 +292,6 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
                 stroke="var(--emerald)"
                 fill="var(--emerald)"
                 fillOpacity={0.15}
-                aria-label={`Radar chart showing your 6 human dimension scores. Top dimension: ${topLabel}`}
               />
               <Tooltip contentStyle={{ background: '#111128', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }} />
             </RadarChart>
@@ -165,7 +314,7 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
 
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <button
-            onClick={() => onNavigate?.('share')}
+            onClick={() => onNavigate?.('progress')}
             style={{ flex: 1, minWidth: 180, background: 'var(--emerald)', color: 'var(--bg)', border: 'none', borderRadius: 8, padding: '12px 20px', fontFamily: 'var(--mono)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.06em' }}
           >
             Share My Human Score →
@@ -177,7 +326,7 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
             Log a Human Moment →
           </button>
           <button
-            onClick={() => { setCompleted(false); setAnswers({}); setCurrentQ(0); setSelected(null); }}
+            onClick={() => { setCompleted(false); setAnswers({}); setCurrentQ(0); setSelected(null); clearQuizProgress(); }}
             style={{ flex: 1, minWidth: 180, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 8, padding: '12px 20px', fontFamily: 'var(--mono)', fontSize: '0.8rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.06em' }}
           >
             Retake Quiz
@@ -199,9 +348,32 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
           </h2>
         </div>
         <p style={{ color: 'var(--text2)', fontSize: '0.9rem', marginLeft: 16 }}>
-          16 questions across 6 human dimensions that AI cannot replicate.
+          {quizQuestions.length} questions across 6 human dimensions that AI cannot replicate.
         </p>
       </div>
+
+      {/* Section 3.4 — Resume banner */}
+      {showResumeBanner && savedProgress && (
+        <div style={{ padding: '14px 18px', background: 'rgba(0,255,159,0.08)', border: '1px solid rgba(0,255,159,0.3)', borderRadius: 10, marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ color: 'var(--text)', fontSize: '0.875rem' }}>
+            ⏸ You were on question <strong style={{ fontFamily: 'var(--mono)', color: 'var(--emerald)' }}>{savedProgress.currentQuestion + 1}</strong> of {quizQuestions.length}. Continue where you left off?
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              onClick={handleResume}
+              style={{ background: 'var(--emerald)', color: 'var(--bg)', border: 'none', borderRadius: 6, padding: '6px 14px', fontFamily: 'var(--mono)', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em' }}
+            >
+              Resume →
+            </button>
+            <button
+              onClick={handleStartFresh}
+              style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 6, padding: '6px 14px', fontFamily: 'var(--mono)', fontSize: '0.75rem', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em' }}
+            >
+              Start Fresh
+            </button>
+          </div>
+        </div>
+      )}
 
       <div style={{ marginBottom: 32 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -280,16 +452,10 @@ export default function HumanIrreplacibilityIndex({ onNavigate }: { onNavigate?:
           style={{
             background: selected !== null ? 'var(--emerald)' : 'rgba(255,255,255,0.08)',
             color: selected !== null ? 'var(--bg)' : 'var(--text2)',
-            border: 'none',
-            borderRadius: 8,
-            padding: '10px 28px',
-            fontFamily: 'var(--mono)',
-            fontSize: '0.8rem',
-            fontWeight: 700,
+            border: 'none', borderRadius: 8, padding: '10px 28px',
+            fontFamily: 'var(--mono)', fontSize: '0.8rem', fontWeight: 700,
             cursor: selected !== null ? 'pointer' : 'not-allowed',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            transition: 'all 0.15s',
+            textTransform: 'uppercase', letterSpacing: '0.06em', transition: 'all 0.15s',
           }}
         >
           {currentQ < quizQuestions.length - 1 ? 'Next →' : 'See My Score →'}

@@ -93,24 +93,36 @@ Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHea
 
 ### `artifacts/humanproof` (`@workspace/humanproof`)
 
-HumanProof — AI job displacement calculator and information site. A dark cyberpunk-themed React+Vite single-page app with:
+HumanProof — AI job displacement platform. A dark cyberpunk-themed React+Vite single-page app with 6 tools.
 
-- **4 Pages**: Home, Calculator, Resources/Products, Pricing (client-side navigation with wipe transition animation)
-- **Risk Engine**: 5-dimension weighted model (D1 Task Auto 30%, D2 AI Tool Maturity 20%, D3 Augmentation Flip 22%, D4 Experience Shield 18%, D5 Country Context 10%)
-- **Data**: 250+ job types, 40+ industries, 70+ countries — all 2026-calibrated from McKinsey/Goldman Sachs/WEF/OECD/Stanford HAI/MIT/BCG
-- **Animations**: Particle field (140 BPs), cursor trail, 3D tilt on cards, scroll reveal, page wipe transitions, parallax
-- **Autocomplete**: Grouped industry picker, dynamic work-type picker (industry-dependent), country picker with flags
-- **Key Files**:
-  - `src/App.tsx` — main layout, navigation, all canvas animations, hooks
-  - `src/pages/HomePage.tsx` — hero, stats, feature cards, comparison tables
-  - `src/pages/CalculatorPage.tsx` — full calculator with autocomplete, loading state, result panel
-  - `src/pages/ProductsPage.tsx` — resources grid
-  - `src/pages/PricingPage.tsx` — 3-tier pricing cards + FAQ
-  - `src/data/riskEngine.ts` — TASK_AUTO, DISRUPTION_VELOCITY, AUGMENTATION, EXP_SENSITIVITY, COUNTRY_DATA tables + formula
-  - `src/data/skillsData.ts` — DANGER_SKILLS, SAFE_SKILLS, TRANSITION_RECS for 80+ roles
-  - `src/data/catalogData.ts` — INDUSTRIES, WORK_TYPES, COUNTRIES catalog data
-- **Design**: Cyberpunk dark theme — `--cyan: #00F5FF`, `--emerald: #00FF9F`, `--violet: #7C3AFF`. Fonts: JetBrains Mono, Syne, Inter
-- **v3 Spec**: "AI-Resistant" (not "AI-Proof"), 2026 stats (4.8B+ workers, 1.8yr avg, 250+ jobs), loading state 900ms, confidence bands, skill count responsive to score, disclaimer after results
+**2026 Spec (fully implemented — WEF/McKinsey 2026 sources):**
+
+- **Job Risk Score** (`CalculatorPage`): 5-dimension weighted formula (D1:25%, D2:18%, D3:27%, D4:18%, D5:12%), sigmoid boost, clamp 3-97, 60+ REPLACEMENT_2026_OVERRIDES, 250+ jobs, 70+ countries
+- **Skill Risk Calculator** (`SkillRiskCalculator`): 200+ skills with industry-aware scoring, custom skill keyword engine (3-layer), trend direction arrows (↑/↓), industry-filtered AI tools, weighted portfolio, radar/bar charts
+- **Human Irreplaceability Index** (`HumanIrreplacibilityIndex`): 30-question BARS quiz across 6 dimensions, reverse-scored questions (IDs 28-30), JOB_DIM_WEIGHTS for 30 job types, quiz progress localStorage with resume banner, industry benchmark radar
+- **Upskilling Roadmap** (`UpskillingRoadmap`): 20 role-specific roadmaps (lawyer, accountant, teacher, doctor, designer, hr, sales, marketing, software_engineer, data_analyst, nurse, therapist, researcher, social_worker, project_manager, financial_analyst, architect, journalist + 2 more), course completion tracking, industry fallback skills, progress bar
+- **Human Edge Journal** (`HumanEdgeJournal`): Entry editing, dirty-state confirm, 3 scores snapshotted at creation, tag autocomplete, pattern insight panel after 5+ entries
+- **Progress/Drift Tracker** (`ScoreDriftTracker`): PlotScore inversion banner, time-weighted drift, plotScore = 100 - riskScore for job/skill types, 90-day staleness warning, source confidence rating
+
+**ToolsPage features:**
+- Lazy tab mounting (mountedTabs Set — tabs only mount when first visited)
+- Per-tab drift dismiss (`dismissedDriftTabs` Set)
+- Keyboard navigation (arrow keys, Home/End, ARIA tablist/tabpanel roles)
+- `--nav-height: 70px` CSS variable for sticky tab bar positioning
+- Digest trigger: 120s + JSON.parse boolean check (not string compare)
+- Missing dependencies CTA panel (navigate to incomplete tools)
+- 90-day staleness global banner
+
+**Key Files:**
+- `src/data/riskEngine.ts` — formula, REPLACEMENT_2026_OVERRIDES, country data, industry multipliers, getRiskLabelFull()
+- `src/data/quizQuestions.ts` — 30 BARS questions with reverse_scored flag
+- `src/data/courseDatabase.ts` — 20 role-specific 3-phase roadmaps
+- `src/data/skillRiskDelta2026.ts` — 100+ skill baseline scores
+- `src/data/sources2026.ts` — 10 2025-2026 research citations
+- `src/utils/scoreStorage.ts` — time-weighted drift, DriftResult type, dataVersion
+- `src/components/ScoreDriftTracker.tsx` — exports ScoreDriftBanner + PlotScoreInversionBanner
+
+**Design**: Cyberpunk dark theme — `--cyan: #00F5FF`, `--emerald: #00FF9F`, `--violet: #7C3AFF`. Fonts: JetBrains Mono, Syne, Inter. Responsive breakpoints at 768px and 480px.
 
 ### `scripts` (`@workspace/scripts`)
 
