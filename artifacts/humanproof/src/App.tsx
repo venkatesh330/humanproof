@@ -9,19 +9,29 @@ import ThreeBackground from './components/ThreeBackground';
 
 type Page = 'home' | 'calculator' | 'products' | 'pricing';
 
+/* ── Scroll Reveal: spring-physics variant with stagger + all reveal classes ── */
 function useScrollReveal() {
   useEffect(() => {
+    const SELECTOR = '.reveal, .reveal-left, .reveal-right, .reveal-scale, .reveal-flip';
     const obs = new IntersectionObserver(
       entries => entries.forEach(e => {
-        if (e.isIntersecting) {
-          e.target.classList.add('vis');
-          obs.unobserve(e.target);
+        if (!e.isIntersecting) return;
+        const el = e.target as HTMLElement;
+        const parent = el.parentElement;
+        if (parent) {
+          const siblings = Array.from(
+            parent.querySelectorAll<HTMLElement>('.reveal, .reveal-left, .reveal-right, .reveal-scale, .reveal-flip')
+          );
+          const idx = siblings.indexOf(el);
+          if (idx > 0) el.style.transitionDelay = `${idx * 80}ms`;
         }
+        el.classList.add('vis');
+        obs.unobserve(el);
       }),
       { threshold: 0.05, rootMargin: '0px 0px -40px 0px' }
     );
     const observe = () => {
-      document.querySelectorAll('.reveal').forEach(el => {
+      document.querySelectorAll<HTMLElement>(SELECTOR).forEach(el => {
         if (!el.classList.contains('vis')) obs.observe(el);
       });
     };
@@ -32,21 +42,35 @@ function useScrollReveal() {
   }, []);
 }
 
+/* ── 3D Tilt: perspective(1000px) + translateZ(20px) lift + specular CSS vars ── */
 function useTilt() {
   useEffect(() => {
     const init = () => {
       document.querySelectorAll<HTMLElement>('.tilt').forEach(el => {
+        if ((el as HTMLElement & { _tiltBound?: boolean })._tiltBound) return;
+        (el as HTMLElement & { _tiltBound?: boolean })._tiltBound = true;
+
         el.addEventListener('mousemove', (e) => {
           const r = el.getBoundingClientRect();
           const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-          const rx = (e.clientY - cy) / r.height * 16;
-          const ry = -(e.clientX - cx) / r.width * 16;
-          el.style.transform = `perspective(800px) rotateX(${rx}deg) rotateY(${ry}deg) scale(1.02)`;
-          el.style.boxShadow = `0 30px 60px rgba(0,0,0,0.4),${-ry}px ${-rx}px 30px rgba(0,245,255,0.12)`;
+          const rx = (e.clientY - cy) / r.height * 12;
+          const ry = -(e.clientX - cx) / r.width * 12;
+          const tx = ((e.clientX - r.left) / r.width) * 100;
+          const ty = ((e.clientY - r.top) / r.height) * 100;
+          el.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(20px)`;
+          el.style.setProperty('--tx', `${tx}`);
+          el.style.setProperty('--ty', `${ty}`);
+          el.style.boxShadow = `
+            0 30px 80px rgba(0,0,0,0.5),
+            ${-ry * 0.7}px ${-rx * 0.7}px 40px rgba(0,245,255,0.1),
+            inset 0 1px 0 rgba(0,245,255,0.08)
+          `;
         });
         el.addEventListener('mouseleave', () => {
           el.style.transform = '';
           el.style.boxShadow = '';
+          el.style.removeProperty('--tx');
+          el.style.removeProperty('--ty');
         });
       });
     };
@@ -57,6 +81,7 @@ function useTilt() {
   }, []);
 }
 
+/* ── Scroll Nav ── */
 function useScrollNav() {
   useEffect(() => {
     const handler = () => {
@@ -68,6 +93,7 @@ function useScrollNav() {
   }, []);
 }
 
+/* ── Parallax ── */
 function useParallax() {
   useEffect(() => {
     const handler = () => {
@@ -83,6 +109,7 @@ function useParallax() {
   }, []);
 }
 
+/* ── Ripple ── */
 function useRipple() {
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -106,6 +133,206 @@ function useRipple() {
   }, []);
 }
 
+/* ── 3-Layer Custom Cursor ── */
+function useCursor() {
+  useEffect(() => {
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+    const dot = document.getElementById('cursor-dot') as HTMLElement | null;
+    const ring = document.getElementById('cursor-ring') as HTMLElement | null;
+    const aura = document.getElementById('cursor-aura') as HTMLElement | null;
+    if (!dot || !ring || !aura) return;
+
+    let mx = -100, my = -100;
+    let ringX = -100, ringY = -100;
+    let auraX = -100, auraY = -100;
+    let rafId: number;
+
+    // Hide off-screen until first mouse move
+    dot.style.left = '-100px'; dot.style.top = '-100px';
+    ring.style.left = '-100px'; ring.style.top = '-100px';
+    aura.style.left = '-100px'; aura.style.top = '-100px';
+
+    const onMove = (e: MouseEvent) => {
+      mx = e.clientX;
+      my = e.clientY;
+      dot.style.left = mx + 'px';
+      dot.style.top = my + 'px';
+    };
+
+    const tick = () => {
+      ringX += (mx - ringX) * 0.18;
+      ringY += (my - ringY) * 0.18;
+      auraX += (mx - auraX) * 0.10;
+      auraY += (my - auraY) * 0.10;
+      ring.style.left = ringX + 'px';
+      ring.style.top = ringY + 'px';
+      aura.style.left = auraX + 'px';
+      aura.style.top = auraY + 'px';
+      rafId = requestAnimationFrame(tick);
+    };
+    tick();
+
+    const onOver = (e: MouseEvent) => {
+      const target = e.target as Element;
+      ring.className = '';
+      dot.className = '';
+      if (target.closest('button, .btn-primary, .btn-teal, .calc-btn, .nav-cta')) {
+        dot.className = 'hidden';
+        ring.className = 'hidden';
+      } else if (target.closest('.card, .glass-card, .tilt, .pricing-card, .resource-card')) {
+        ring.className = 'on-card';
+      } else if (target.closest('a, [role="button"]')) {
+        ring.className = 'on-link';
+      }
+    };
+
+    const onClick = (e: MouseEvent) => {
+      const burst = document.createElement('div');
+      Object.assign(burst.style, {
+        position: 'fixed', left: e.clientX + 'px', top: e.clientY + 'px',
+        zIndex: '10001', pointerEvents: 'none',
+      });
+      const colors = ['#00F5FF', '#7C3AFF', '#00FF9F', '#FF2D55'];
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const dist = 18 + Math.random() * 14;
+        const p = document.createElement('div');
+        p.className = 'cursor-burst-particle';
+        p.style.background = colors[i % colors.length];
+        p.style.setProperty('--bx', `${Math.cos(angle) * dist}px`);
+        p.style.setProperty('--by', `${Math.sin(angle) * dist}px`);
+        burst.appendChild(p);
+      }
+      document.body.appendChild(burst);
+      setTimeout(() => burst.remove(), 500);
+    };
+
+    window.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseover', onOver);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseover', onOver);
+      document.removeEventListener('click', onClick);
+      cancelAnimationFrame(rafId);
+    };
+  }, []);
+}
+
+/* ── Magnetic Spring-Pull ── */
+function useMagnetic() {
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      document.querySelectorAll<HTMLElement>('.magnetic').forEach(el => {
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const dx = e.clientX - cx;
+        const dy = e.clientY - cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const radius = 80;
+        if (dist < radius) {
+          const force = (1 - dist / radius) * 0.35;
+          el.style.transform = `translate(${dx * force}px, ${dy * force}px)`;
+        } else {
+          el.style.transform = '';
+        }
+      });
+    };
+    document.addEventListener('mousemove', onMove);
+    return () => document.removeEventListener('mousemove', onMove);
+  }, []);
+}
+
+/* ── Glass Card Refraction (per-card mouse position CSS vars) ── */
+function useGlassRefraction() {
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      document.querySelectorAll<HTMLElement>('.glass-card').forEach(el => {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        el.style.setProperty('--my', `${e.clientY - r.top}px`);
+      });
+    };
+    document.addEventListener('mousemove', onMove);
+    return () => document.removeEventListener('mousemove', onMove);
+  }, []);
+}
+
+/* ── Scroll Velocity → ticker speed + ThreeBackground chroma ── */
+function useScrollVelocity() {
+  useEffect(() => {
+    let lastY = 0;
+    const onScroll = () => {
+      const vel = Math.abs(window.scrollY - lastY);
+      lastY = window.scrollY;
+      // Expose for ThreeBackground's chromatic aberration uniform
+      (window as Window & { __scrollVelocity?: number }).__scrollVelocity = vel;
+      // Accelerate ticker marquee if present
+      const ticker = document.querySelector<HTMLElement>('.ticker-track');
+      if (ticker) {
+        const base = 20;
+        const accel = Math.max(base - vel * 0.4, 4);
+        ticker.style.animationDuration = `${accel}s`;
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+}
+
+/* ── Page-wipe particle burst (200 particles, ~400ms) ── */
+function fireWipeBurst() {
+  const canvas = document.createElement('canvas');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  Object.assign(canvas.style, {
+    position: 'fixed', inset: '0', zIndex: '10000',
+    pointerEvents: 'none', display: 'block',
+  });
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) { canvas.remove(); return; }
+
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const colors = ['#00F5FF', '#7C3AFF', '#00FF9F', '#FF2D55'];
+  const particles = Array.from({ length: 200 }, () => {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 4 + Math.random() * 12;
+    return {
+      x: cx, y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1,
+      decay: 0.025 + Math.random() * 0.035,
+      size: 2 + Math.random() * 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    };
+  });
+
+  const start = performance.now();
+  const maxDuration = 500;
+  function render(now: number) {
+    if (now - start > maxDuration) { canvas.remove(); return; }
+    ctx!.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      p.vx *= 0.93; p.vy *= 0.93;
+      p.life -= p.decay;
+      if (p.life > 0) {
+        ctx!.beginPath();
+        ctx!.arc(p.x, p.y, Math.max(p.size * p.life, 0.1), 0, Math.PI * 2);
+        ctx!.fillStyle = p.color;
+        ctx!.globalAlpha = p.life;
+        ctx!.fill();
+      }
+    });
+    ctx!.globalAlpha = 1;
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+}
+
 export default function App() {
   const [currentPage, setCurrentPage] = useState<Page>('home');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -120,11 +347,16 @@ export default function App() {
   useScrollNav();
   useParallax();
   useRipple();
+  useCursor();
+  useMagnetic();
+  useGlassRefraction();
+  useScrollVelocity();
 
   const navigate = useCallback((page: string) => {
     if (page === currentPage) return;
     const wipe = wipeRef.current;
     if (!wipe) { setCurrentPage(page as Page); return; }
+    fireWipeBurst();
     wipe.className = 'in';
     setTimeout(() => {
       setCurrentPage(page as Page);
@@ -159,6 +391,11 @@ export default function App() {
 
   return (
     <HumanProofProvider>
+      {/* 3-layer cursor */}
+      <div id="cursor-aura" />
+      <div id="cursor-ring" />
+      <div id="cursor-dot" />
+
       <ThreeBackground />
       <div id="page-wipe" ref={wipeRef} />
 
@@ -178,7 +415,7 @@ export default function App() {
             </li>
           ))}
         </ul>
-        <button className="nav-cta" onClick={() => navigate('calculator')}>
+        <button className="nav-cta magnetic" onClick={() => navigate('calculator')}>
           Check My Risk
         </button>
         <div className="nav-hamburger" onClick={() => setMobileOpen(o => !o)}>
